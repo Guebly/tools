@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-09-07 - Documentação atualizada
+
+Documentação atualizada: README com stack real, URL de acesso e instruções de setup.
+Removido comentário de teste (probe) deixado no fim do README.
+
 ## 2026-08-24 - Fix: ZapTranscriber com whisper.worker 503 e trava de 20s+ ao trocar idioma/modelo
 
 - **`nginx.conf`** — `location /assets/` definia seu próprio `add_header
