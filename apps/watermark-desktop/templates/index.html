@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>WatermarkTool — Aplique marcas d'água em segundos</title>
+  <link rel="icon" href="/static/img/guebly-ltda-simbolo-roxo.png" type="image/png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+
+<script>
+// Tema. O padrao agora e o CLARO: ele vale no :root do CSS, e o escuro entra
+// com data-theme="dark". Assim a pagina ja nasce clara, sem piscar antes do JS.
+// Ordem: escolha salva > preferencia do sistema > claro.
+(function(){
+  var salvo = localStorage.getItem('gw_tema');
+  var escuro = salvo ? salvo === 'dark'
+             : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var raiz = document.documentElement;
+  function aplicar(e){
+    raiz.setAttribute('data-theme', e ? 'dark' : 'light');
+    var b = document.getElementById('temaBtn');
+    if(b){ b.textContent = e ? '☀' : '☾';
+           b.title = e ? 'Mudar para o tema claro' : 'Mudar para o tema escuro';
+           b.setAttribute('aria-label', b.title); }
+  }
+  aplicar(escuro);
+  window.alternarTema = function(){
+    var e = raiz.getAttribute('data-theme') !== 'dark';
+    localStorage.setItem('gw_tema', e ? 'dark' : 'light');
+    aplicar(e);
+  };
+  // se o usuario nunca escolheu, acompanha a troca no Windows
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(ev){
+    if(!localStorage.getItem('gw_tema')) aplicar(ev.matches);
+  });
+  document.addEventListener('DOMContentLoaded', function(){
+    aplicar(raiz.getAttribute('data-theme') === 'dark');
+  });
+})();
+</script>
+</head>
+<body>
+<div class="updbar" id="updateBar" style="display:none">
+  <span>🚀 Nova versão <b id="updVer"></b> disponível — a sua é a <span id="updCur"></span></span>
+  <a id="updLink" href="#" target="_blank" rel="noopener">Baixar atualização</a>
+  <button onclick="document.getElementById('updateBar').style.display='none'" title="Fechar">✕</button>
+</div>
+
+<div class="blob ba"></div><div class="blob bb"></div><div class="blob bc"></div>
+
+<header>
+  <div class="bar">
+    <div class="logo-w">
+      <img class="lg-escuro" src="/static/img/guebly-ltda-branca.png" alt="Guebly LTDA"/>
+      <img class="lg-claro" src="/static/img/guebly-ltda.png" alt="Guebly LTDA"/>
+      <span class="logo-n">WatermarkTool</span>
+      <span class="logo-sep"></span>
+      <span class="logo-sub">Imagens &amp; Vídeos</span>
+    </div>
+    <nav class="modes">
+      <a href="/" class="on">🎨 Ferramenta livre</a>
+      <a href="/guebly">🏢 Marcas Guebly</a>
+    </nav>
+    <button class="tema-btn" id="temaBtn" onclick="alternarTema()" title="Alternar tema claro/escuro">☾</button>
+    <div class="pills">
+      <span class="pill">v{{ versao }}</span>
+      <span class="pill p">Open Source</span>
+    </div>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="eyebrow">Ferramenta gratuita &amp; open source</div>
+  <h1>Marca d'água em imagens<br/>e <em>vídeos</em></h1>
+  <p>Upload em lote, logo ou texto animado, progresso em tempo real. Processado localmente com FFmpeg.</p>
+</div>
+
+<div class="shell">
+  <div class="grid">
+
+    <!-- ── Painel esquerdo ─────────────────────────────────────────────── -->
+    <div class="panel">
+      <div class="pt">Configuração</div>
+      <form id="mainForm">
+
+        <!-- Arquivos -->
+        <div class="sl">Imagens e/ou Vídeos</div>
+        <div class="dz" id="mediaDrop">
+          <input type="file" name="images" id="mediaInput"
+            accept="image/*,video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm,.mkv,.mov,.avi,.flv,.wmv"
+            multiple/>
+            <!-- sem `required`: os arquivos ficam na fila JS (selectedFiles) e o input
+                 é limpo a cada seleção pra permitir acumular. Com `required`, o input
+                 vazio fazia o navegador bloquear o submit ("Please select one or more
+                 files"). A validação real é feita no submit via selectedFiles.length. -->
+          <div class="dz-i">&#128444; &#127916;</div>
+          <div class="dz-t">Arraste ou clique para selecionar</div>
+          <div class="dz-h">PNG JPG MP4 MOV MKV AVI WEBM &mdash; vários = ZIP automático</div>
+        </div>
+        <div class="fq-head" id="fqHead" style="display:none">
+          <span class="fq-count" id="fqCount"></span>
+          <button type="button" class="fq-clear" id="fqClear">Limpar tudo</button>
+        </div>
+        <div class="flist" id="flist"></div>
+
+        <div class="div"></div>
+
+        <!-- ── Action Cards ── -->
+        <div class="acards">
+
+          <!-- ══ Card: Marca d'Agua ══ -->
+          <div class="acard open" id="acWm">
+            <div class="acard-h" data-card="acWm">
+              <span class="acard-ico">&#127991;</span>
+              <div class="acard-mid">
+                <div class="acard-t">Marca d'Água</div>
+                <div class="acard-d">Logo, texto ou imagem sobre a mídia</div>
+              </div>
+              <span class="acard-badge" id="badgeWm"></span>
+              <span class="acard-arr">&#9654;</span>
+            </div>
+            <div class="acard-b">
+              <div class="tabs" id="wmTabs">
+                <div class="tab active" data-wm="upload">&#128193; Arquivo</div>
+                <div class="tab" data-wm="url">&#128279; URL</div>
+                <div class="tab" data-wm="text">&#9998; Texto</div>
+              </div>
+              <input type="hidden" name="wm_type" id="wmTypeH" value="image"/>
+
+              <div class="tp active" id="tp-upload">
+                <div class="dz" id="logoDrop">
+                  <input type="file" id="logoFileIn" accept="image/png,image/jpeg,image/webp"/>
+                  <div class="dz-i">&#127991;</div>
+                  <div class="dz-t">Arraste a logo ou clique</div>
+                  <div class="dz-h">PNG com transparência recomendado</div>
+                </div>
+                <div class="lthumb" id="uploadThumb">
+                  <img id="uploadThumbImg" src="" alt=""/>
+                  <div class="lthumb-n" id="uploadThumbName"></div>
+                </div>
+                <input type="hidden" name="logo_token" id="logoToken"/>
+              </div>
+
+              <div class="tp" id="tp-url">
+                <div class="urow">
+                  <input type="url" class="field" id="urlIn" placeholder="https://exemplo.com/logo.png"/>
+                  <button type="button" class="bsm" id="loadUrlBtn">Carregar</button>
+                </div>
+                <div class="lthumb" id="urlThumb">
+                  <img id="urlThumbImg" src="" alt="" crossorigin="anonymous"/>
+                  <div class="lthumb-n" id="urlThumbName"></div>
+                </div>
+                <input type="hidden" name="logo_url" id="logoUrlH"/>
+              </div>
+
+              <div class="tp" id="tp-text">
+                <input type="text" class="field" name="wm_text" id="wmText"
+                       placeholder="Ex: (c) Guebly 2025  |  Confidencial" maxlength="80"/>
+                <div class="sl" style="margin-top:12px">Fonte</div>
+                <div class="fontgrid" id="fontGrid">
+                  <div class="fchip active" data-font="arial-bold"   style="font-family:Arial,sans-serif;font-weight:bold">Arial</div>
+                  <div class="fchip"        data-font="impact"       style="font-family:Impact,sans-serif;font-weight:normal;letter-spacing:.02em">Impact</div>
+                  <div class="fchip"        data-font="georgia-bold" style="font-family:Georgia,serif;font-weight:bold">Georgia</div>
+                  <div class="fchip"        data-font="verdana-bold" style="font-family:Verdana,sans-serif;font-weight:bold;font-size:11px">Verdana</div>
+                  <div class="fchip"        data-font="trebuchet"    style="font-family:'Trebuchet MS',sans-serif;font-weight:bold">Trebuchet</div>
+                  <div class="fchip"        data-font="calibri-bold" style="font-family:Calibri,sans-serif;font-weight:bold">Calibri</div>
+                  <div class="fchip"        data-font="segoe-bold"   style="font-family:'Segoe UI',sans-serif;font-weight:bold;font-size:11px">Segoe UI</div>
+                  <div class="fchip"        data-font="times-bold"   style="font-family:'Times New Roman',serif;font-weight:bold">Times</div>
+                  <div class="fchip"        data-font="courier-bold" style="font-family:'Courier New',monospace;font-weight:bold;font-size:11px">Courier</div>
+                </div>
+                <input type="hidden" name="wm_font" id="wmFontH" value="arial-bold"/>
+                <div class="trow">
+                  <div style="flex:1">
+                    <div class="slh"><span class="sl-label">Opac. fundo</span><span class="sl-val" id="bgOpV">0%</span></div>
+                    <input type="range" class="field" name="wm_bg_opacity" id="wmBgOp" min="0" max="100" step="5" value="0"/>
+                  </div>
+                  <div class="ccol"><span class="sl-label">Texto</span>
+                    <input type="color" class="field" name="wm_color" id="wmColor" value="#ffffff" style="width:44px;height:36px;padding:2px 4px"/>
+                  </div>
+                  <div class="ccol"><span class="sl-label">Fundo</span>
+                    <input type="color" class="field" name="wm_bg_color" id="wmBgColor" value="#000000" style="width:44px;height:36px;padding:2px 4px"/>
+                  </div>
+                </div>
+              </div>
+
+              <div class="div" style="margin:14px 0"></div>
+
+              <!-- Posicao (imagem) -->
+              <div id="imgSection">
+                <div class="sl" style="margin-top:0;display:flex;justify-content:space-between;align-items:center">
+                  <span>Posição</span>
+                  <label class="tilechk"><input type="checkbox" id="tileChk"/> Ladrilho (proteção)</label>
+                </div>
+                <div class="pgrid" id="posGrid">
+                  <div class="chip" data-pos="top-left"      title="Superior esquerdo">&#8598;</div>
+                  <div class="chip" data-pos="top-center"    title="Superior centro">&#8593;</div>
+                  <div class="chip" data-pos="top-right"     title="Superior direito">&#8599;</div>
+                  <div class="chip" data-pos="middle-left"   title="Meio esquerdo">&#8592;</div>
+                  <div class="chip" data-pos="center"        title="Centro">&#10022;</div>
+                  <div class="chip" data-pos="middle-right"  title="Meio direito">&#8594;</div>
+                  <div class="chip" data-pos="bottom-left"   title="Inferior esquerdo">&#8601;</div>
+                  <div class="chip" data-pos="bottom-center" title="Inferior centro">&#8595;</div>
+                  <div class="chip" data-pos="bottom-right"  title="Inferior direito">&#8600;</div>
+                </div>
+                <input type="hidden" name="position" id="posH" value="{{ cfg.default_position }}"/>
+                <input type="hidden" name="pos_x_pct" id="posXH"/>
+                <input type="hidden" name="pos_y_pct" id="posYH"/>
+                <input type="hidden" name="tile" id="tileH" value="0"/>
+                <div class="hint" id="posHint">Dica: arraste a marca no preview para posicionar livremente.</div>
+                <!-- Opcoes do ladrilho (aparecem so quando ligado) -->
+                <div id="tileOpts" style="display:none;margin-top:10px">
+                  <div class="slrow">
+                    <div class="slb">
+                      <div class="slh"><span class="sl-label">Espaçamento</span><span class="sl-val" id="tileGapV">60%</span></div>
+                      <input type="range" class="field" name="tile_gap_pct" id="tileGapIn" min="0" max="200" step="5" value="60"/>
+                    </div>
+                    <div class="slb">
+                      <div class="slh"><span class="sl-label">Ângulo</span><span class="sl-val" id="tileAngV">30°</span></div>
+                      <input type="range" class="field" name="tile_angle" id="tileAngIn" min="-90" max="90" step="5" value="30"/>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Animacao (video) -->
+              <div id="vidSection" style="display:none">
+                <div class="sl" style="margin-top:0">Animação no vídeo</div>
+                <div class="mgrid" id="motGrid">
+                  <div class="mchip active" data-mot="none">Estatico<span class="sub">posição fixa</span></div>
+                  <div class="mchip" data-mot="left-to-right">Esq &#8594; Dir<span class="sub">ticker horizontal</span></div>
+                  <div class="mchip" data-mot="right-to-left">Dir &#8594; Esq<span class="sub">ticker invertido</span></div>
+                  <div class="mchip" data-mot="bottom-to-top">Baixo &#8593; Cima<span class="sub">creditos / legenda</span></div>
+                  <div class="mchip" data-mot="top-to-bottom">Cima &#8595; Baixo<span class="sub">entrada por cima</span></div>
+                  <div class="mchip" data-mot="pendulum-x">Pendulo H<span class="sub">vai e vem horizontal</span></div>
+                  <div class="mchip" data-mot="pendulum-y">Pendulo V<span class="sub">sobe e desce</span></div>
+                  <div class="mchip" data-mot="bounce-x">Bounce H<span class="sub">rebote lateral</span></div>
+                  <div class="mchip" data-mot="bounce-y">Bounce V<span class="sub">rebote vertical</span></div>
+                  <div class="mchip" data-mot="diagonal-bounce">Diagonal Bounce<span class="sub">rebote diagonal (DVD)</span></div>
+                  <div class="mchip" data-mot="diagonal-linear">Diagonal Linear<span class="sub">atravessa a tela</span></div>
+                </div>
+                <input type="hidden" name="wm_motion" id="wmMotion" value="none"/>
+                <div id="vidPosWrap" style="margin-top:12px">
+                  <div class="sl" style="margin-top:0">Posição (quando estatico)</div>
+                  <div class="pgrid" id="posGridV">
+                    <div class="chip" data-pos="top-left">&#8598;</div>
+                    <div class="chip" data-pos="top-center">&#8593;</div>
+                    <div class="chip" data-pos="top-right">&#8599;</div>
+                    <div class="chip" data-pos="center">&#10022;</div>
+                    <div class="chip" data-pos="bottom-left">&#8601;</div>
+                    <div class="chip" data-pos="bottom-center">&#8595;</div>
+                    <div class="chip" data-pos="bottom-right">&#8600;</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="div" style="margin:14px 0"></div>
+
+              <div class="slrow">
+                <div class="slb">
+                  <div class="slh"><span class="sl-label">Escala</span><span class="sl-val" id="scaleV">{{ cfg.default_scale_pct }}%</span></div>
+                  <input type="range" class="field" name="scale_pct" id="scaleIn" min="1" max="100" step="1" value="{{ cfg.default_scale_pct }}"/>
+                </div>
+                <div class="slb">
+                  <div class="slh"><span class="sl-label">Opacidade</span><span class="sl-val" id="opacityV">{{ cfg.default_opacity_pct }}%</span></div>
+                  <input type="range" class="field" name="opacity_pct" id="opacityIn" min="20" max="100" step="1" value="{{ cfg.default_opacity_pct }}"/>
+                </div>
+              </div>
+              <div class="slb" style="margin-top:14px">
+                <div class="slh"><span class="sl-label">Margem</span><span class="sl-val" id="marginV">{{ cfg.default_margin_pct }}%</span></div>
+                <input type="range" class="field" name="margin_pct" id="marginIn" min="0" max="12" step="0.5" value="{{ cfg.default_margin_pct }}"/>
+              </div>
+
+              <div class="div" style="margin:16px 0"></div>
+
+              <!-- Saida: formato, qualidade, tamanho (so imagem) -->
+              <div id="outSection">
+                <div class="sl" style="margin-top:0">Saída (imagens)</div>
+                <div class="slrow">
+                  <div class="ccol">
+                    <span class="sl-label">Formato</span>
+                    <select class="field" name="out_format" id="outFmt">
+                      <option value="png">PNG (sem perdas, com transparência)</option>
+                      <option value="jpg">JPG (menor, ideal para fotos)</option>
+                      <option value="keep">Manter o original</option>
+                    </select>
+                  </div>
+                  <div class="ccol">
+                    <span class="sl-label">Largura máx. (px)</span>
+                    <input type="number" class="field" name="max_dim" id="maxDim" min="0" max="12000" step="100" value="0" placeholder="0 = original"/>
+                  </div>
+                </div>
+                <div class="slb" id="qualityWrap" style="margin-top:12px;display:none">
+                  <div class="slh"><span class="sl-label">Qualidade JPG</span><span class="sl-val" id="qualV">90</span></div>
+                  <input type="range" class="field" name="jpg_quality" id="qualIn" min="40" max="100" step="1" value="90"/>
+                </div>
+                <div class="hint">0 na largura mantém o tamanho original. JPG reduz muito o arquivo de fotos.</div>
+              </div>
+
+              <div class="div" style="margin:16px 0"></div>
+
+              <!-- Presets: salvar/carregar os ajustes -->
+              <div id="presetSection">
+                <div class="sl" style="margin-top:0;display:flex;justify-content:space-between;align-items:center">
+                  <span>Presets</span>
+                  <button type="button" class="bsm" id="presetSave">+ Salvar atual</button>
+                </div>
+                <div class="presets" id="presetList"><span class="hint" id="presetEmpty">Nenhum preset salvo. Ajuste tudo como quer e clique em "Salvar atual".</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ══ Card: Inserir Video ══ -->
+          <div class="acard" id="acInsert" style="display:none">
+            <div class="acard-h" data-card="acInsert">
+              <span class="acard-ico">&#127902;</span>
+              <div class="acard-mid">
+                <div class="acard-t">Inserir Video</div>
+                <div class="acard-d">Adiciona outro vídeo no inicio, meio ou final</div>
+              </div>
+              <span class="acard-badge" id="badgeInsert"></span>
+              <span class="acard-arr">&#9654;</span>
+            </div>
+            <div class="acard-b">
+              <div class="dz" id="ivDrop" style="padding:12px 10px">
+                <input type="file" id="ivFileIn" accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.avi,.webm,.flv,.wmv"/>
+                <div class="dz-i">&#127902;</div>
+                <div class="dz-t">Arraste o vídeo para inserir</div>
+                <div class="dz-h">MP4 MOV MKV AVI WEBM &mdash; ate 200 MB</div>
+              </div>
+              <div class="lthumb" id="ivThumb">
+                <div class="lthumb-n" id="ivThumbName"></div>
+              </div>
+              <input type="hidden" name="insert_video_token" id="ivToken"/>
+
+              <div class="sl" style="margin-top:12px">Posição da insercao</div>
+              <div class="mgrid" id="ivPosGrid" style="grid-template-columns:1fr 1fr 1fr">
+                <div class="mchip" data-ivpos="inicio">Inicio<span class="sub">antes do vídeo</span></div>
+                <div class="mchip" data-ivpos="meio">Meio<span class="sub">no tempo escolhido</span></div>
+                <div class="mchip active" data-ivpos="final">Final<span class="sub">apos o vídeo</span></div>
+              </div>
+              <input type="hidden" name="insert_position" id="ivPosH" value="final"/>
+
+              <div id="ivTimeWrap" style="display:none;margin-top:10px">
+                <div class="slh"><span class="sl-label">Inserir em</span><span class="sl-val" id="ivTimeV">50%</span></div>
+                <input type="range" class="field" name="insert_at_pct" id="ivTimeIn" min="1" max="99" step="1" value="50"/>
+                <div style="font-size:10px;color:var(--md);margin-top:4px" id="ivTimeSec"></div>
+              </div>
+
+              <div class="info-box" id="ivInfo" style="margin-top:8px">&#9432; O vídeo sera inserido no <strong>final</strong> do vídeo principal.</div>
+            </div>
+          </div>
+
+          <!-- ══ Card: Tela Final ══ -->
+          <div class="acard" id="acEnd" style="display:none">
+            <div class="acard-h" data-card="acEnd">
+              <span class="acard-ico">&#128247;</span>
+              <div class="acard-mid">
+                <div class="acard-t">Tela Final</div>
+                <div class="acard-d">Imagem estatica exibida no final do vídeo</div>
+              </div>
+              <span class="acard-badge" id="badgeEnd"></span>
+              <span class="acard-arr">&#9654;</span>
+            </div>
+            <div class="acard-b">
+              <div class="dz" id="esDrop" style="padding:12px 10px">
+                <input type="file" id="esFileIn" accept="image/png,image/jpeg,image/webp"/>
+                <div class="dz-i">&#128247;</div>
+                <div class="dz-t">Arraste a imagem da tela final</div>
+                <div class="dz-h">PNG JPG WEBP &mdash; aparece no final do vídeo</div>
+              </div>
+              <div class="lthumb" id="esThumb">
+                <img id="esThumbImg" src="" alt=""/>
+                <div class="lthumb-n" id="esThumbName"></div>
+              </div>
+              <input type="hidden" name="endscreen_token" id="esToken"/>
+              <div class="slb" style="margin-top:10px">
+                <div class="slh"><span class="sl-label">Duracao da tela final</span><span class="sl-val" id="esDurV">5s</span></div>
+                <input type="range" class="field" name="endscreen_duration" id="esDurIn" min="0" max="15" step="1" value="5"/>
+              </div>
+              <div class="info-box" id="esInfo">&#9432; A imagem sera exibida por <strong>5 segundos</strong> no final do vídeo. Coloque 0 para desativar.</div>
+            </div>
+          </div>
+
+        </div><!-- .acards -->
+
+        <button class="cta" type="submit" id="submitBtn">&#8595; Aplicar e baixar</button>
+        <div class="cta-m">1 arquivo = PNG/MP4 &nbsp;&middot;&nbsp; Varios = ZIP automático</div>
+      </form>
+    </div>
+
+    <!-- ── Preview ─────────────────────────────────────────────────────── -->
+    <div class="panel" style="position:sticky;top:80px">
+      <div class="pt">Pré-visualização ao vivo</div>
+      <div class="prev-wrap">
+        <div class="prev-empty" id="prevEmpty">
+          <div class="pe-i">&#128444; &#127916;</div>
+          <div class="pe-t">Selecione uma imagem ou vídeo</div>
+          <div class="pe-s">Carregue logo ou texto para ver o resultado</div>
+        </div>
+        <canvas id="canvas" style="display:none"></canvas>
+        <div class="vbadge" id="vbadge" style="display:none">&#127916; frame preview</div>
+        <div class="abadge" id="abadge"></div>
+      </div>
+      <div class="prev-meta" id="prevMeta">Pré-visualização local &mdash; nada e enviado antes de clicar em Aplicar</div>
+    </div>
+
+  </div><!-- .grid -->
+</div><!-- .shell -->
+
+<!-- Modal progresso -->
+<div class="overlay" id="overlay">
+  <div class="pcard">
+    <div class="ptitle">Processando...</div>
+    <div class="psub" id="psub">Preparando arquivos</div>
+    <div class="ptrack"><div class="pbar" id="pbar"></div></div>
+    <div class="prow">
+      <div class="pmsg" id="pmsg">Aguardando...</div>
+      <div class="ppct" id="ppct">0%</div>
+    </div>
+    <div class="pfiles" id="pfiles"></div>
+    <button class="pcancel" id="pcancel" type="button">Cancelar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<footer>
+  WatermarkTool &nbsp;&middot;&nbsp; <a href="https://guebly.com.br" target="_blank">Guebly</a> &nbsp;&middot;&nbsp; Processamento 100% local com FFmpeg
+</footer>
+
+<script>
+// ─── Font map canvas ──────────────────────────────────────────────────────────
+const FONT_CSS = {
+  'arial-bold':   fs => `bold ${fs}px Arial,sans-serif`,
+  'impact':       fs => `${fs}px Impact,sans-serif`,
+  'georgia-bold': fs => `bold ${fs}px Georgia,serif`,
+  'verdana-bold': fs => `bold ${fs}px Verdana,sans-serif`,
+  'trebuchet':    fs => `bold ${fs}px 'Trebuchet MS',sans-serif`,
+  'calibri-bold': fs => `bold ${fs}px Calibri,sans-serif`,
+  'segoe-bold':   fs => `bold ${fs}px 'Segoe UI',sans-serif`,
+  'times-bold':   fs => `bold ${fs}px 'Times New Roman',serif`,
+  'courier-bold': fs => `bold ${fs}px 'Courier New',monospace`,
+};
+let activeFont = 'arial-bold';
+
+// ─── Elementos ────────────────────────────────────────────────────────────────
+const mediaInput  = document.getElementById('mediaInput');
+const mediaDrop   = document.getElementById('mediaDrop');
+const flist       = document.getElementById('flist');
+const logoFileIn  = document.getElementById('logoFileIn');
+const logoDrop    = document.getElementById('logoDrop');
+const logoToken   = document.getElementById('logoToken');
+const urlIn       = document.getElementById('urlIn');
+const loadUrlBtn  = document.getElementById('loadUrlBtn');
+const logoUrlH    = document.getElementById('logoUrlH');
+const uploadThumb = document.getElementById('uploadThumb');
+const uploadThumbImg  = document.getElementById('uploadThumbImg');
+const uploadThumbName = document.getElementById('uploadThumbName');
+const urlThumb    = document.getElementById('urlThumb');
+const urlThumbImg = document.getElementById('urlThumbImg');
+const urlThumbName= document.getElementById('urlThumbName');
+const wmText      = document.getElementById('wmText');
+const wmColor     = document.getElementById('wmColor');
+const wmBgColor   = document.getElementById('wmBgColor');
+const wmBgOp      = document.getElementById('wmBgOp');
+const bgOpV       = document.getElementById('bgOpV');
+const wmFontH     = document.getElementById('wmFontH');
+const posGrid     = document.getElementById('posGrid');
+const posGridV    = document.getElementById('posGridV');
+const posH        = document.getElementById('posH');
+const posXH       = document.getElementById('posXH');
+const posYH       = document.getElementById('posYH');
+const tileH       = document.getElementById('tileH');
+const tileChk     = document.getElementById('tileChk');
+const tileOpts    = document.getElementById('tileOpts');
+const tileGapIn   = document.getElementById('tileGapIn');
+const tileAngIn   = document.getElementById('tileAngIn');
+const tileGapV    = document.getElementById('tileGapV');
+const tileAngV    = document.getElementById('tileAngV');
+const posHint     = document.getElementById('posHint');
+const outFmt      = document.getElementById('outFmt');
+const qualIn      = document.getElementById('qualIn');
+const qualV       = document.getElementById('qualV');
+const qualityWrap = document.getElementById('qualityWrap');
+const maxDim      = document.getElementById('maxDim');
+const prevWrap    = document.querySelector('.prev-wrap');
+let lastWmRect    = null;
+const motGrid     = document.getElementById('motGrid');
+const wmMotion    = document.getElementById('wmMotion');
+const scaleIn     = document.getElementById('scaleIn');
+const opacityIn   = document.getElementById('opacityIn');
+const marginIn    = document.getElementById('marginIn');
+const scaleV      = document.getElementById('scaleV');
+const opacityV    = document.getElementById('opacityV');
+const marginV     = document.getElementById('marginV');
+const canvas      = document.getElementById('canvas');
+const ctx         = canvas.getContext('2d');
+const prevEmpty   = document.getElementById('prevEmpty');
+const prevMeta    = document.getElementById('prevMeta');
+const vbadge      = document.getElementById('vbadge');
+const abadge      = document.getElementById('abadge');
+const submitBtn   = document.getElementById('submitBtn');
+const toastEl     = document.getElementById('toast');
+const wmTypeH     = document.getElementById('wmTypeH');
+const imgSection  = document.getElementById('imgSection');
+const vidSection  = document.getElementById('vidSection');
+const vidPosWrap  = document.getElementById('vidPosWrap');
+const overlay     = document.getElementById('overlay');
+const pbar        = document.getElementById('pbar');
+const pmsg        = document.getElementById('pmsg');
+const ppct        = document.getElementById('ppct');
+const psub        = document.getElementById('psub');
+const pfiles      = document.getElementById('pfiles');
+const pcancel     = document.getElementById('pcancel');
+const esFileIn    = document.getElementById('esFileIn');
+const esToken     = document.getElementById('esToken');
+const esDurIn     = document.getElementById('esDurIn');
+const esDurV      = document.getElementById('esDurV');
+const esThumb     = document.getElementById('esThumb');
+const esThumbImg  = document.getElementById('esThumbImg');
+const esThumbName = document.getElementById('esThumbName');
+const esInfo      = document.getElementById('esInfo');
+const ivFileIn    = document.getElementById('ivFileIn');
+const ivToken     = document.getElementById('ivToken');
+const ivThumb     = document.getElementById('ivThumb');
+const ivThumbName = document.getElementById('ivThumbName');
+const ivPosH      = document.getElementById('ivPosH');
+const ivPosGrid   = document.getElementById('ivPosGrid');
+const ivTimeWrap  = document.getElementById('ivTimeWrap');
+const ivTimeIn    = document.getElementById('ivTimeIn');
+const ivTimeV     = document.getElementById('ivTimeV');
+const ivTimeSec   = document.getElementById('ivTimeSec');
+const ivInfo      = document.getElementById('ivInfo');
+const acWm        = document.getElementById('acWm');
+const acInsert    = document.getElementById('acInsert');
+const acEnd       = document.getElementById('acEnd');
+const badgeWm     = document.getElementById('badgeWm');
+const badgeInsert = document.getElementById('badgeInsert');
+const badgeEnd    = document.getElementById('badgeEnd');
+
+let baseImg=null, logoImg=null, activeWm='upload', toastTmr=null;
+let isVideoBase=false, videoEl=null, selectedFiles=[];
+let ivDuration=0;
+let activeMotion='none', currentSSE=null;
+let animFrame=null, animStart=null;
+const PREV_PERIOD = 5;
+const VIDEO_EXTS = new Set(['mp4','avi','mov','mkv','webm','m4v','flv','wmv']);
+const fExt = n => (n||'').split('.').pop().toLowerCase();
+const isVid = n => VIDEO_EXTS.has(fExt(n));
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function toast(msg,type='ok',ms=3500){
+  clearTimeout(toastTmr);
+  toastEl.onclick=null; toastEl.style.cursor='';   // reseta (toasts normais nao clicam)
+  toastEl.textContent=msg;
+  toastEl.className='toast '+type+' show';
+  toastTmr=setTimeout(()=>toastEl.classList.remove('show'),ms);
+}
+// Mostra "salvo" com o nome do arquivo; clicar abre a pasta com ele marcado.
+function mostrarSalvo(nome, path){
+  toast('✓ Salvo em Downloads › Guebly Watermark:  '+nome+'   —   clique para abrir a pasta','ok',9000);
+  toastEl.style.cursor='pointer';
+  toastEl.onclick=()=>{ fetch('/api/reveal',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({path:path})}).catch(()=>{}); };
+}
+
+// ─── Font picker ──────────────────────────────────────────────────────────────
+document.querySelectorAll('#fontGrid .fchip').forEach(c=>{
+  c.addEventListener('click',()=>{
+    document.querySelectorAll('#fontGrid .fchip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    activeFont=c.dataset.font;
+    wmFontH.value=activeFont;
+    schedDraw();
+  });
+});
+
+// ─── Tabs WM ──────────────────────────────────────────────────────────────────
+document.querySelectorAll('#wmTabs .tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    activeWm=t.dataset.wm;
+    document.querySelectorAll('#wmTabs .tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tp').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tp-'+activeWm).classList.add('active');
+    wmTypeH.value=activeWm==='text'?'text':'image';
+    if(activeWm!=='upload') logoToken.value='';
+    if(activeWm!=='url'){ logoUrlH.value=''; if(activeWm!=='upload') logoImg=null; }
+    schedDraw();updateBadges();
+  });
+});
+
+// ─── Card toggle ─────────────────────────────────────────────────────────────
+document.querySelectorAll('.acard-h').forEach(h=>{
+  h.addEventListener('click',()=>{
+    const card=document.getElementById(h.dataset.card);
+    if(card) card.classList.toggle('open');
+  });
+});
+
+// ─── Badges (indicadores verdes) ─────────────────────────────────────────────
+function updateBadges(){
+  const hasLogo=(activeWm==='upload'&&logoToken.value)||(activeWm==='url'&&logoUrlH.value)||(activeWm==='text'&&wmText.value.trim());
+  badgeWm.classList.toggle('vis',!!hasLogo);
+  badgeInsert.classList.toggle('vis',!!ivToken.value);
+  badgeEnd.classList.toggle('vis',!!(esToken.value&&parseInt(esDurIn.value)>0));
+}
+
+// ─── Secoes imagem/video ──────────────────────────────────────────────────────
+function updateSections(){
+  if(isVideoBase){
+    imgSection.style.display='none';
+    vidSection.style.display='block';
+    vidPosWrap.style.display=activeMotion==='none'?'block':'none';
+    acInsert.style.display='';
+    acEnd.style.display='';
+  } else {
+    imgSection.style.display='block';
+    vidSection.style.display='none';
+    acInsert.style.display='none';
+    acEnd.style.display='none';
+  }
+  updateBadges();
+}
+
+// ─── Grade posicao ────────────────────────────────────────────────────────────
+function setPos(pos,grid){
+  grid.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  const el=grid.querySelector('[data-pos="'+pos+'"]');
+  if(el) el.classList.add('active');
+  posH.value=pos;
+}
+setPos(posH.value||'bottom-right',posGrid);
+setPos(posH.value||'bottom-right',posGridV);
+[posGrid,posGridV].forEach(g=>{
+  g.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{
+    posXH.value='';posYH.value='';           // escolher um canto sai do modo livre
+    setPos(c.dataset.pos,posGrid);
+    setPos(c.dataset.pos,posGridV);
+    schedDraw();saveLast();
+  }));
+});
+
+// ─── Ladrilho ───────────────────────────────────────────────────────────────
+function syncTile(){
+  const on=tileChk.checked;
+  tileH.value=on?'1':'0';
+  tileOpts.style.display=on?'block':'none';
+  posGrid.classList.toggle('disabled',on);
+  posHint.style.display=on?'none':'block';
+}
+tileChk.addEventListener('change',()=>{syncTile();schedDraw();saveLast();});
+tileGapIn.addEventListener('input',()=>{tileGapV.textContent=tileGapIn.value+'%';schedDraw();saveLast();});
+tileAngIn.addEventListener('input',()=>{tileAngV.textContent=tileAngIn.value+'°';schedDraw();saveLast();});
+
+// ─── Saida: formato / qualidade / tamanho ─────────────────────────────────────
+function syncFmt(){qualityWrap.style.display=(outFmt.value==='jpg')?'block':'none';}
+outFmt.addEventListener('change',()=>{syncFmt();saveLast();});
+qualIn.addEventListener('input',()=>{qualV.textContent=qualIn.value;saveLast();});
+maxDim.addEventListener('input',saveLast);
+
+// ─── Arrastar a marca no preview (posicao livre) ──────────────────────────────
+let dragging=false;
+function canvasPoint(ev){
+  const r=canvas.getBoundingClientRect();
+  const t=ev.touches?ev.touches[0]:ev;
+  return {x:(t.clientX-r.left)/r.width, y:(t.clientY-r.top)/r.height};
+}
+function onDragStart(ev){
+  if(isVideoBase||tileChk.checked||!lastWmRect)return;
+  const p=canvasPoint(ev);
+  const rx=lastWmRect.x/canvas.width, ry=lastWmRect.y/canvas.height;
+  const rw=lastWmRect.w/canvas.width, rh=lastWmRect.h/canvas.height;
+  // só inicia arrasto se clicou em cima da marca
+  if(p.x>=rx&&p.x<=rx+rw&&p.y>=ry&&p.y<=ry+rh){
+    dragging=true;prevWrap.classList.add('dragging');ev.preventDefault();
+  }
+}
+function onDragMove(ev){
+  if(!dragging)return;
+  const p=canvasPoint(ev);
+  posXH.value=Math.max(0,Math.min(1,p.x)).toFixed(4);
+  posYH.value=Math.max(0,Math.min(1,p.y)).toFixed(4);
+  posH.value='custom';
+  posGrid.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  ev.preventDefault();schedDraw();
+}
+function onDragEnd(){if(dragging){dragging=false;prevWrap.classList.remove('dragging');saveLast();}}
+canvas.addEventListener('mousedown',onDragStart);
+window.addEventListener('mousemove',onDragMove);
+window.addEventListener('mouseup',onDragEnd);
+canvas.addEventListener('touchstart',onDragStart,{passive:false});
+window.addEventListener('touchmove',onDragMove,{passive:false});
+window.addEventListener('touchend',onDragEnd);
+
+// ─── Presets + lembrar ultimos ajustes ────────────────────────────────────────
+const SKEY_LAST='gw_last', SKEY_PRESETS='gw_presets';
+const presetSave=document.getElementById('presetSave');
+const presetList=document.getElementById('presetList');
+
+function currentSettings(){
+  return {position:posH.value, pos_x:posXH.value, pos_y:posYH.value,
+    scale:scaleIn.value, opacity:opacityIn.value, margin:marginIn.value,
+    tile:tileChk.checked, tile_gap:tileGapIn.value, tile_angle:tileAngIn.value,
+    fmt:outFmt.value, quality:qualIn.value, max_dim:maxDim.value, font:wmFontH.value};
+}
+function applySettings(s){
+  if(!s)return;
+  if(s.scale)scaleIn.value=s.scale;
+  if(s.opacity)opacityIn.value=s.opacity;
+  if(s.margin!=null)marginIn.value=s.margin;
+  if(s.tile_gap!=null)tileGapIn.value=s.tile_gap;
+  if(s.tile_angle!=null)tileAngIn.value=s.tile_angle;
+  if(s.fmt)outFmt.value=s.fmt;
+  if(s.quality)qualIn.value=s.quality;
+  if(s.max_dim!=null)maxDim.value=s.max_dim;
+  tileChk.checked=!!s.tile;
+  posXH.value=s.pos_x||''; posYH.value=s.pos_y||'';
+  posGrid.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  posGridV.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  if(s.position && s.position!=='custom'){setPos(s.position,posGrid);setPos(s.position,posGridV);}
+  else if(s.position==='custom'){posH.value='custom';}
+  if(s.font){wmFontH.value=s.font;
+    document.querySelectorAll('#fontGrid .fchip').forEach(c=>c.classList.toggle('active',c.dataset.font===s.font));}
+  upLabels();
+  tileGapV.textContent=tileGapIn.value+'%';tileAngV.textContent=tileAngIn.value+'°';qualV.textContent=qualIn.value;
+  syncTile();syncFmt();schedDraw();
+}
+let lastTmr=null;
+function saveLast(){clearTimeout(lastTmr);lastTmr=setTimeout(()=>{
+  try{localStorage.setItem(SKEY_LAST,JSON.stringify(currentSettings()));}catch(e){}
+},300);}
+function loadPresets(){try{return JSON.parse(localStorage.getItem(SKEY_PRESETS)||'[]');}catch(e){return[];}}
+function storePresets(a){try{localStorage.setItem(SKEY_PRESETS,JSON.stringify(a));}catch(e){}}
+function renderPresets(){
+  const a=loadPresets();presetList.innerHTML='';
+  if(!a.length){
+    const e=document.createElement('span');e.className='hint';
+    e.textContent='Nenhum preset salvo. Ajuste tudo como quer e clique em "Salvar atual".';
+    presetList.appendChild(e);return;
+  }
+  a.forEach((p,i)=>{
+    const chip=document.createElement('span');chip.className='preset';
+    const name=document.createElement('span');name.textContent=p.name;
+    name.addEventListener('click',()=>{applySettings(p.s);saveLast();toast('Preset "'+p.name+'" aplicado');});
+    const x=document.createElement('button');x.className='px';x.type='button';x.innerHTML='&times;';x.title='Excluir preset';
+    x.addEventListener('click',ev=>{ev.stopPropagation();const arr=loadPresets();arr.splice(i,1);storePresets(arr);renderPresets();});
+    chip.appendChild(name);chip.appendChild(x);presetList.appendChild(chip);
+  });
+}
+presetSave.addEventListener('click',()=>{
+  let nome; try{nome=window.prompt('Nome do preset:','Meu preset');}catch(e){nome=null;}
+  if(nome===null)return;                       // cancelou
+  nome=(nome||'').trim()||('Preset '+(loadPresets().length+1));
+  const a=loadPresets();a.push({name:nome,s:currentSettings()});storePresets(a);
+  renderPresets();toast('Preset "'+nome+'" salvo');
+});
+renderPresets();
+// restaura os ultimos ajustes usados (nao mexe na logo/arquivos)
+try{const last=JSON.parse(localStorage.getItem(SKEY_LAST)||'null'); if(last) applySettings(last);}catch(e){}
+
+// ─── Grade animacao ───────────────────────────────────────────────────────────
+motGrid.querySelectorAll('.mchip').forEach(c=>{
+  c.addEventListener('click',()=>{
+    motGrid.querySelectorAll('.mchip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    activeMotion=c.dataset.mot;
+    wmMotion.value=activeMotion;
+    vidPosWrap.style.display=activeMotion==='none'?'block':'none';
+    schedDraw();
+  });
+});
+
+// ─── Sliders ──────────────────────────────────────────────────────────────────
+function upLabels(){
+  scaleV.textContent   = scaleIn.value+'%';
+  opacityV.textContent = opacityIn.value+'%';
+  marginV.textContent  = marginIn.value+'%';
+  bgOpV.textContent    = wmBgOp.value+'%';
+}
+upLabels();
+[scaleIn,opacityIn,marginIn,wmBgOp].forEach(r=>r.addEventListener('input',()=>{upLabels();schedDraw();saveLast();}));
+[wmText,wmColor,wmBgColor].forEach(el=>el.addEventListener('input',()=>{schedDraw();updateBadges();}));
+
+// ─── Tela final ───────────────────────────────────────────────────────────────
+esDurIn.addEventListener('input',()=>{
+  esDurV.textContent=esDurIn.value+'s';
+  esInfo.innerHTML='&#9432; A imagem sera exibida por <strong>'+esDurIn.value+' segundos</strong> no final do video.'+(esDurIn.value==='0'?' (desativado)':'');
+  updateBadges();
+});
+esFileIn.addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{esThumbImg.src=ev.target.result;esThumbName.textContent=f.name;esThumb.classList.add('vis');};
+  r.readAsDataURL(f);
+  const fd=new FormData(); fd.append('logo_file',f);
+  fetch('/upload-logo',{method:'POST',body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.error){toast('Erro: '+d.error,'err');return;}
+      esToken.value=d.token; toast('Tela final carregada');updateBadges();
+    }).catch(()=>toast('Falha no upload da tela final','err'));
+});
+
+// ─── Inserir Video ────────────────────────────────────────────────────────────
+ivFileIn.addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  ivThumbName.textContent='Enviando '+f.name+'...';ivThumb.classList.add('vis');
+  const fd=new FormData(); fd.append('video_file',f);
+  fetch('/upload-insert-video',{method:'POST',body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.error){toast('Erro: '+d.error,'err');ivThumb.classList.remove('vis');return;}
+      ivToken.value=d.token;
+      ivDuration=d.duration||0;
+      ivThumbName.textContent=d.filename+' ('+ivDuration+'s)';
+      updateIvTimeSec();
+      toast('Video para insercao carregado');updateBadges();
+    }).catch(()=>{toast('Falha no upload do video','err');ivThumb.classList.remove('vis');});
+});
+ivPosGrid.querySelectorAll('.mchip').forEach(c=>{
+  c.addEventListener('click',()=>{
+    ivPosGrid.querySelectorAll('.mchip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    ivPosH.value=c.dataset.ivpos;
+    ivTimeWrap.style.display=c.dataset.ivpos==='meio'?'block':'none';
+    const labels={'inicio':'inicio','meio':'meio ('+ivTimeIn.value+'%)','final':'final'};
+    ivInfo.innerHTML='&#9432; O video sera inserido no <strong>'+labels[c.dataset.ivpos]+'</strong> do video principal.';
+  });
+});
+ivTimeIn.addEventListener('input',()=>{
+  ivTimeV.textContent=ivTimeIn.value+'%';
+  updateIvTimeSec();
+  ivInfo.innerHTML='&#9432; O video sera inserido no <strong>meio ('+ivTimeIn.value+'%)</strong> do video principal.';
+});
+function updateIvTimeSec(){
+  if(ivDuration>0){
+    const sec=(ivDuration*parseInt(ivTimeIn.value)/100).toFixed(1);
+    ivTimeSec.textContent='~'+sec+'s de '+ivDuration+'s do video principal';
+  } else {
+    const vd=videoEl&&videoEl.duration&&isFinite(videoEl.duration)?videoEl.duration:0;
+    if(vd>0){
+      const sec=(vd*parseInt(ivTimeIn.value)/100).toFixed(1);
+      ivTimeSec.textContent='~'+sec+'s de '+vd.toFixed(1)+'s do video principal';
+    } else ivTimeSec.textContent='';
+  }
+}
+
+// ─── Drag ─────────────────────────────────────────────────────────────────────
+[mediaDrop,logoDrop,document.getElementById('esDrop'),document.getElementById('ivDrop')].forEach(dz=>{
+  dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});
+  dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+  dz.addEventListener('drop',()=>dz.classList.remove('over'));
+});
+
+// ─── Arquivos de entrada ──────────────────────────────────────────────────────
+// ─── Fila de arquivos ────────────────────────────────────────────────────────
+// Antes cada selecao SUBSTITUIA a lista e nao dava para tirar um item.
+// Agora os arquivos se acumulam, cada um tem o seu "x" e clicar troca o preview.
+let previewIdx = 0;
+
+function mesmoArquivo(a,b){
+  return a.name===b.name && a.size===b.size && a.lastModified===b.lastModified;
+}
+
+function addFiles(novos){
+  let ignorados = 0;
+  novos.forEach(f=>{
+    if(selectedFiles.some(x=>mesmoArquivo(x,f))) ignorados++;
+    else selectedFiles.push(f);
+  });
+  if(ignorados) toast(ignorados+(ignorados>1?' arquivos ja estavam na lista':' arquivo ja estava na lista'));
+  renderFila();
+}
+
+window.removerArquivo = function(i){
+  selectedFiles.splice(i,1);
+  if(previewIdx >= selectedFiles.length) previewIdx = Math.max(0, selectedFiles.length-1);
+  renderFila();
+};
+
+window.previewArquivo = function(i){ previewIdx = i; renderFila(); };
+
+function renderFila(){
+  flist.innerHTML='';
+  const head = document.getElementById('fqHead');
+  const cnt  = document.getElementById('fqCount');
+
+  if(!selectedFiles.length){
+    head.style.display='none';
+    mediaInput.value='';
+    return;
+  }
+  head.style.display='flex';
+  const total = selectedFiles.reduce((s,f)=>s+f.size,0);
+  cnt.textContent = selectedFiles.length+(selectedFiles.length>1?' arquivos':' arquivo')
+                  + ' · '+formatBytes(total)
+                  + (selectedFiles.length>1?' · sai em ZIP':'');
+
+  selectedFiles.forEach((f,i)=>{
+    const d=document.createElement('div');
+    d.className='fi'+(i===previewIdx?' sel':'');
+    d.onclick=(ev)=>{ if(!ev.target.classList.contains('fi-x')) previewArquivo(i); };
+
+    const vid = isVid(f.name);
+    const mini = document.createElement(vid?'div':'img');
+    mini.className = vid?'fi-ic':'fi-th';
+    if(vid) mini.textContent='🎬';
+    else { mini.src=URL.createObjectURL(f); }
+    d.appendChild(mini);
+
+    const n=document.createElement('span'); n.className='fi-n'; n.textContent=f.name; d.appendChild(n);
+    if(i===previewIdx){ const b=document.createElement('span'); b.className='fi-badge'; b.textContent='PREVIEW'; d.appendChild(b); }
+    const sz=document.createElement('span'); sz.className='fi-sz'; sz.textContent=formatBytes(f.size); d.appendChild(sz);
+    const x=document.createElement('button');
+    x.type='button'; x.className='fi-x'; x.textContent='×'; x.title='Remover da lista';
+    x.onclick=(ev)=>{ ev.stopPropagation(); removerArquivo(i); };
+    d.appendChild(x);
+
+    flist.appendChild(d);
+  });
+
+  if(selectedFiles[previewIdx]) readBase(selectedFiles[previewIdx]);
+}
+
+mediaInput.addEventListener('change',e=>{
+  addFiles(Array.from(e.target.files));
+  mediaInput.value='';
+});
+
+document.getElementById('fqClear').addEventListener('click',()=>{
+  selectedFiles=[]; previewIdx=0; renderFila();
+});
+function formatBytes(b){return b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB'}
+
+function readBase(file){
+  isVideoBase=isVid(file.name);
+  updateSections();
+  if(isVideoBase){
+    if(videoEl){URL.revokeObjectURL(videoEl.src);videoEl=null;}
+    videoEl=document.createElement('video');
+    videoEl.muted=true;videoEl.crossOrigin='anonymous';
+    const url=URL.createObjectURL(file);
+    videoEl.src=url;
+    videoEl.addEventListener('loadedmetadata',()=>{videoEl.currentTime=Math.min(0.5,videoEl.duration*0.08);});
+    videoEl.addEventListener('seeked',()=>{baseImg=videoEl;schedDraw();vbadge.style.display='block';},{once:true});
+    videoEl.load();
+    prevMeta.textContent='Videos processados com FFmpeg \u2014 rapido!';
+  } else {
+    vbadge.style.display='none';
+    if(videoEl){URL.revokeObjectURL(videoEl.src);videoEl=null;}
+    const r=new FileReader();
+    r.onload=ev=>{const img=new Image();img.onload=()=>{baseImg=img;schedDraw();};img.src=ev.target.result;};
+    r.readAsDataURL(file);
+    prevMeta.textContent='Pre-visualizacao 100% local';
+  }
+}
+
+// ─── Logo upload ──────────────────────────────────────────────────────────────
+logoFileIn.addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const img=new Image();img.onload=()=>{logoImg=img;schedDraw();};img.src=ev.target.result;
+    uploadThumbImg.src=ev.target.result;uploadThumbName.textContent=f.name;uploadThumb.classList.add('vis');
+  };
+  r.readAsDataURL(f);
+  const fd=new FormData();fd.append('logo_file',f);
+  fetch('/upload-logo',{method:'POST',body:fd})
+    .then(r=>r.json()).then(d=>{
+      if(d.error){toast('Erro: '+d.error,'err');return;}
+      logoToken.value=d.token;logoUrlH.value='';toast('Logo carregada');updateBadges();
+    }).catch(()=>toast('Falha no upload da logo','err'));
+});
+
+// ─── Logo URL ─────────────────────────────────────────────────────────────────
+loadUrlBtn.addEventListener('click',loadFromUrl);
+urlIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadFromUrl();}});
+function loadFromUrl(){
+  const url=urlIn.value.trim();if(!url){toast('URL invalida','err');return;}
+  loadUrlBtn.textContent='...';loadUrlBtn.disabled=true;
+  const img=new Image();img.crossOrigin='anonymous';
+  img.onload=()=>{
+    logoImg=img;logoUrlH.value=url;logoToken.value='';
+    urlThumbImg.src=url;
+    urlThumbName.textContent=url.split('/').pop().split('?')[0]||'logo';
+    urlThumb.classList.add('vis');schedDraw();toast('Logo carregada');updateBadges();
+    loadUrlBtn.textContent='Carregar';loadUrlBtn.disabled=false;
+  };
+  img.onerror=()=>{
+    logoUrlH.value=url;logoToken.value='';logoImg=null;
+    urlThumbName.textContent='Preview bloqueado (CORS) \u2014 download funcionara';
+    urlThumb.classList.add('vis');toast('CORS bloqueou preview, download funciona.','ok',5000);
+    loadUrlBtn.textContent='Carregar';loadUrlBtn.disabled=false;
+  };
+  img.src=url;
+}
+
+// ─── Canvas helpers ───────────────────────────────────────────────────────────
+function calcStaticPos(cw,ch,lw,lh,mp,pos){
+  const cx=(cw-lw)/2|0,cy=(ch-lh)/2|0,r=cw-lw-mp,b=ch-lh-mp;
+  if(pos==='custom' && posXH.value!=='' && posYH.value!==''){
+    // centro da marca em fracao 0..1 -> canto superior-esquerdo, preso na imagem
+    let x=Math.round(parseFloat(posXH.value)*cw - lw/2);
+    let y=Math.round(parseFloat(posYH.value)*ch - lh/2);
+    return [Math.max(0,Math.min(cw-lw,x)),Math.max(0,Math.min(ch-lh,y))];
+  }
+  return {'top-left':[mp,mp],'top-center':[cx,mp],'top-right':[r,mp],
+          'middle-left':[mp,cy],'center':[cx,cy],'middle-right':[r,cy],
+          'bottom-left':[mp,b],'bottom-center':[cx,b],'bottom-right':[r,b]}[pos]||[r,b];
+}
+// Desenha a marca repetida em ladrilho no canvas (espelha o backend).
+function drawTile(wm,cw,ch,lw,lh,gapPct,angle,op){
+  const gap=Math.max(0,lw*gapPct/100), cellW=lw+gap, cellH=lh+gap;
+  const diag=Math.ceil(Math.hypot(cw,ch))+Math.max(cellW,cellH);
+  ctx.save();ctx.globalAlpha=op;
+  ctx.translate(cw/2,ch/2);ctx.rotate(-angle*Math.PI/180);
+  for(let y=-diag/2;y<diag/2;y+=cellH)
+    for(let x=-diag/2;x<diag/2;x+=cellW)
+      ctx.drawImage(wm,x,y,lw,lh);
+  ctx.restore();
+}
+function getMotionPos(cw,ch,lw,lh,mp,t,motion){
+  const P=PREV_PERIOD,tm=((t%P)+P)%P,cx=(cw-lw)/2|0,cy=(ch-lh)/2|0;
+  const tri=ph=>1-Math.abs(2*((ph%1+1)%1)-1);
+  switch(motion){
+    case 'none':return calcStaticPos(cw,ch,lw,lh,mp,posH.value);
+    case 'left-to-right':return [(-lw+(cw+lw)*tm/P)|0,cy];
+    case 'right-to-left':return [(cw-(cw+lw)*tm/P)|0,cy];
+    case 'bottom-to-top':return [cx,(ch-(ch+lh)*tm/P)|0];
+    case 'top-to-bottom':return [cx,(-lh+(ch+lh)*tm/P)|0];
+    case 'pendulum-x':return [(cx+(cx)*Math.sin(tm/P*2*Math.PI))|0,cy];
+    case 'pendulum-y':return [cx,(cy+(cy/1.5)*Math.sin(tm/P*2*Math.PI))|0];
+    case 'bounce-x':return [(-lw+(cw+lw)*tri(tm/P))|0,cy];
+    case 'bounce-y':return [cx,(-lh+(ch+lh)*tri(tm/P))|0];
+    case 'diagonal-bounce':return [(-lw+(cw+lw)*tri(tm/P))|0,(-lh+(ch+lh)*tri(tm*0.7/P+0.3))|0];
+    case 'diagonal-linear':return [(-lw+(cw+lw)*tm/P)|0,(-lh+(ch+lh)*tm/P)|0];
+  }
+  return [0,0];
+}
+
+function makeTextCanvas(){
+  const text=wmText.value.trim();if(!text)return null;
+  const srcW=baseImg?(baseImg.videoWidth||baseImg.naturalWidth||baseImg.width):500;
+  const srcH=baseImg?(baseImg.videoHeight||baseImg.naturalHeight||baseImg.height):500;
+  const ref=Math.min(srcW,srcH);
+  const fs=Math.max(14,Math.round(ref*parseFloat(scaleIn.value)/100*0.55));
+  const tmp=document.createElement('canvas');
+  const tc=tmp.getContext('2d');
+  const fontStr=(FONT_CSS[activeFont]||FONT_CSS['arial-bold'])(fs);
+  tc.font=fontStr;
+  const met=tc.measureText(text);
+  const px=Math.round(fs*0.3),py=Math.round(fs*0.2);
+  tmp.width=Math.ceil(met.width)+px*2;
+  tmp.height=Math.ceil(fs*1.4)+py*2;
+  const bgA=parseInt(wmBgOp.value)/100;
+  if(bgA>0){
+    const h=wmBgColor.value.slice(1);
+    tc.fillStyle='rgba('+parseInt(h.slice(0,2),16)+','+parseInt(h.slice(2,4),16)+','+parseInt(h.slice(4,6),16)+','+bgA+')';
+    tc.fillRect(0,0,tmp.width,tmp.height);
+  }
+  tc.font=fontStr;
+  tc.fillStyle=wmColor.value;
+  tc.fillText(text,px,py+fs);
+  return tmp;
+}
+
+// ─── Draw frame ───────────────────────────────────────────────────────────────
+function drawFrame(t=0){
+  if(!baseImg)return;
+  prevEmpty.style.display='none';canvas.style.display='block';
+  const srcW=baseImg.videoWidth||baseImg.naturalWidth||baseImg.width;
+  const srcH=baseImg.videoHeight||baseImg.naturalHeight||baseImg.height;
+  if(!srcW||!srcH)return;
+  const ratio=Math.min(1,1080/srcW,720/srcH);
+  canvas.width=Math.round(srcW*ratio);canvas.height=Math.round(srcH*ratio);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(baseImg,0,0,canvas.width,canvas.height);
+  const ref=Math.min(canvas.width,canvas.height);
+  const mp=Math.round(ref*parseFloat(marginIn.value)/100);
+  const op=parseFloat(opacityIn.value)/100;
+  let wm=null;
+  if(activeWm==='text') wm=makeTextCanvas();
+  else if(logoImg&&logoImg.naturalWidth) wm=logoImg;
+  if(!wm)return;
+  const wmW=wm.width||wm.naturalWidth;const wmH=wm.height||wm.naturalHeight;
+  if(!wmW||!wmH)return;
+  let lw,lh;
+  if(activeWm==='text'){lw=wmW;lh=wmH;}
+  else{lw=Math.max(1,Math.round(ref*parseFloat(scaleIn.value)/100));lh=Math.max(1,Math.round(lw/(wmW/wmH)));}
+  // Ladrilho: só para imagem, cobre tudo (ignora posição/margem).
+  if(!isVideoBase && tileChk && tileChk.checked){
+    drawTile(wm,canvas.width,canvas.height,lw,lh,
+             parseFloat(tileGapIn.value),parseFloat(tileAngIn.value),op);
+    lastWmRect=null;
+    return;
+  }
+  const motion=isVideoBase?activeMotion:'none';
+  const [x,y]=getMotionPos(canvas.width,canvas.height,lw,lh,mp,t,motion);
+  ctx.save();ctx.globalAlpha=op;ctx.drawImage(wm,x,y,lw,lh);ctx.restore();
+  // guarda o retangulo da marca para permitir arrastar (só imagem estatica)
+  lastWmRect=(!isVideoBase)?{x,y,w:lw,h:lh}:null;
+}
+
+// ─── Animacao preview ─────────────────────────────────────────────────────────
+function stopAnim(){if(animFrame){cancelAnimationFrame(animFrame);animFrame=null;}}
+function schedDraw(){
+  stopAnim();updateSections();
+  // cursor de "arrastar" só quando faz sentido (imagem, sem ladrilho)
+  if(prevWrap) prevWrap.classList.toggle('draggable', !isVideoBase && !(tileChk&&tileChk.checked));
+  const motion=isVideoBase?activeMotion:'none';
+  if(motion==='none'){abadge.classList.remove('vis');drawFrame(0);}
+  else{
+    abadge.textContent='Preview: '+motion.replace(/-/g,' ');abadge.classList.add('vis');
+    animStart=null;
+    function loop(ts){
+      if(!animStart)animStart=ts;drawFrame((ts-animStart)/1000);animFrame=requestAnimationFrame(loop);
+    }
+    animFrame=requestAnimationFrame(loop);
+  }
+}
+
+// ─── Modal progresso ──────────────────────────────────────────────────────────
+function showProg(files){
+  pbar.style.width='0%';pmsg.textContent='Preparando...';ppct.textContent='0%';
+  psub.textContent=files.length+' arquivo'+(files.length>1?'s':'')+' para processar';
+  pfiles.innerHTML='';
+  files.forEach((f,i)=>{
+    const d=document.createElement('div');d.className='pfile';d.id='pf'+i;
+    d.innerHTML='<span>'+(isVid(f.name)?'&#127916;':'&#128444;')+'</span><span>'+f.name+'</span>';
+    pfiles.appendChild(d);
+  });
+  overlay.classList.add('vis');
+}
+function hideProg(){overlay.classList.remove('vis');}
+function upProg(pct,msg){pbar.style.width=pct+'%';pmsg.textContent=msg||'';ppct.textContent=Math.round(pct)+'%';}
+
+pcancel.addEventListener('click',()=>{
+  if(currentSSE){currentSSE.close();currentSSE=null;}
+  hideProg();submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';toast('Cancelado');
+});
+
+// ─── Submit ───────────────────────────────────────────────────────────────────
+document.getElementById('mainForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const hasLogo=(activeWm==='upload'&&logoToken.value)||(activeWm==='url'&&logoUrlH.value)||(activeWm==='text'&&wmText.value.trim());
+  const hasEndscreen=isVideoBase&&esToken.value&&parseInt(esDurIn.value)>0;
+  const hasInsertVideo=isVideoBase&&ivToken.value;
+  if(!hasLogo&&!hasEndscreen&&!hasInsertVideo){toast(activeWm==='text'?"Digite o texto da marca d'agua":"Carregue uma logo, tela final ou video para inserir",'err');return;}
+  if(!selectedFiles.length){toast('Selecione ao menos um arquivo','err');return;}
+  if(activeWm==='upload') logoUrlH.value='';
+  if(activeWm==='url')    logoToken.value='';
+  submitBtn.disabled=true;
+  submitBtn.innerHTML='<span class="spin"></span>Enviando...';
+  const fd=new FormData();
+  fd.append('wm_type',activeWm==='text'?'text':'image');
+  fd.append('logo_token',logoToken.value||'');
+  fd.append('logo_url',logoUrlH.value||'');
+  fd.append('wm_text',wmText.value||'');
+  fd.append('wm_color',wmColor.value);
+  fd.append('wm_bg_color',wmBgColor.value);
+  fd.append('wm_bg_opacity',wmBgOp.value);
+  fd.append('wm_font',wmFontH.value||'arial-bold');
+  fd.append('wm_motion',isVideoBase?wmMotion.value:'none');
+  fd.append('position',posH.value);
+  fd.append('pos_x_pct',posXH.value||'');
+  fd.append('pos_y_pct',posYH.value||'');
+  fd.append('tile',tileChk.checked?'1':'0');
+  fd.append('tile_gap_pct',tileGapIn.value);
+  fd.append('tile_angle',tileAngIn.value);
+  fd.append('scale_pct',scaleIn.value);
+  fd.append('opacity_pct',opacityIn.value);
+  fd.append('margin_pct',marginIn.value);
+  fd.append('out_format',outFmt.value);
+  fd.append('jpg_quality',qualIn.value);
+  fd.append('max_dim',maxDim.value||'0');
+  fd.append('endscreen_token',esToken.value||'');
+  fd.append('endscreen_duration',isVideoBase?esDurIn.value:'0');
+  if(isVideoBase&&esFileIn.files[0]&&parseInt(esDurIn.value)>0) fd.append('endscreen_file',esFileIn.files[0]);
+  fd.append('insert_video_token',isVideoBase?ivToken.value||'':'');
+  fd.append('insert_position',isVideoBase?ivPosH.value:'final');
+  fd.append('insert_at_pct',ivTimeIn.value||'50');
+  selectedFiles.forEach(f=>fd.append('images',f));
+  let jobId;
+  try{
+    const res=await fetch('/api/process',{method:'POST',body:fd});
+    const data=await res.json();
+    if(!res.ok||data.error){toast('Erro: '+(data.error||'falha'),'err');submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';return;}
+    jobId=data.job_id;
+  }catch(err){toast('Falha ao enviar: '+err.message,'err');submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';return;}
+  showProg(selectedFiles);
+  submitBtn.innerHTML='<span class="spin"></span>Processando...';
+  currentSSE=new EventSource('/api/progress/'+jobId);
+  currentSSE.onmessage=async function(ev){
+    const d=JSON.parse(ev.data);
+    upProg(d.progress||0,d.message||'');
+    if(d.status==='done'){
+      currentSSE.close();currentSSE=null;
+      upProg(100,'Salvando na pasta Downloads...');
+      // Salva no PC via servidor local (o "download" do WebView2 nao caia em lugar
+      // nenhum). Devolve o caminho e a gente abre a pasta com o arquivo marcado.
+      try{
+        const sr=await fetch('/api/save/'+jobId,{method:'POST'});
+        const sj=await sr.json();
+        hideProg();submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';
+        if(sj.ok){ mostrarSalvo(sj.nome, sj.path); }
+        else { const a=document.createElement('a');a.href='/api/download/'+jobId;a.download='';a.click();toast('Baixado'); }
+      }catch(e){
+        hideProg();submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';
+        const a=document.createElement('a');a.href='/api/download/'+jobId;a.download='';a.click();toast('Baixado');
+      }
+    }else if(d.status==='error'){
+      currentSSE.close();currentSSE=null;hideProg();
+      submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';
+      toast('Erro: '+(d.error||d.message),'err',7000);
+    }
+  };
+  currentSSE.onerror=function(){
+    if(!overlay.classList.contains('vis'))return;
+    currentSSE.close();currentSSE=null;hideProg();
+    submitBtn.disabled=false;submitBtn.textContent='\u2193 Aplicar e baixar';
+    toast('Conexao perdida com o servidor','err');
+  };
+});
+</script>
+
+<script>
+// Avisa quando sai versao nova no GitHub. Falha calada: sem internet nao atrapalha.
+fetch('/api/update-check').then(r=>r.json()).then(d=>{
+  if(!d || !d.tem_update) return;
+  document.getElementById('updVer').textContent = d.latest;
+  document.getElementById('updCur').textContent = d.version;
+  const link = document.getElementById('updLink');
+  if(d.can_selfupdate){
+    // No .exe: um clique baixa, troca e reabre sozinho.
+    link.textContent = '⚡ Atualizar agora';
+    link.href = '#';
+    link.addEventListener('click', async e=>{
+      e.preventDefault();
+      link.textContent = 'Baixando e instalando…';
+      link.style.pointerEvents = 'none';
+      try{
+        const r = await fetch('/api/self-update', {method:'POST'});
+        const j = await r.json();
+        if(j.ok){ link.textContent = 'Reiniciando o app…'; }
+        else { link.textContent = 'Falhou — baixar manual'; link.href = d.download||'#';
+               link.style.pointerEvents=''; if(typeof toast==='function') toast('Erro: '+(j.error||'falha'),'err'); }
+      }catch(err){ link.textContent = 'Baixar manual'; link.href = d.download||'#'; link.style.pointerEvents=''; }
+    });
+  } else {
+    // Rodando pelo codigo/navegador: so o link de download.
+    link.href = d.download || '#';
+  }
+  document.getElementById('updateBar').style.display = 'flex';
+}).catch(()=>{});
+</script>
+</body>
+</html>

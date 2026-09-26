@@ -1,0 +1,96 @@
+{
+  "default_position": "bottom-right",
+  "default_scale_pct": 15,
+  "default_margin_pct": 3,
+  "default_opacity_pct": 90,
+  "guebly_companies": [
+    {
+      "id": "guebly-ltda",
+      "name": "Guebly LTDA",
+      "logo_file": "guebly-ltda-branca.png",
+      "color": "#7c3aed",
+      "group": "Guebly",
+      "meta": "Marca principal"
+    },
+    {
+      "id": "guebly-ltda-simbolo",
+      "name": "Guebly LTDA (símbolo)",
+      "logo_file": "guebly-ltda-simbolo.png",
+      "color": "#7c3aed",
+      "group": "Guebly",
+      "meta": "Só o símbolo · ideal para marca pequena"
+    },
+    {
+      "id": "guebly-studio",
+      "name": "Guebly Studio",
+      "logo_file": "guebly-studio.png",
+      "color": "#1d7cf2",
+      "group": "Guebly",
+      "meta": "Grupo Guebly"
+    },
+    {
+      "id": "guebly-studio-simbolo",
+      "name": "Guebly Studio (símbolo)",
+      "logo_file": "guebly-studio-simbolo.png",
+      "color": "#1d7cf2",
+      "group": "Guebly",
+      "meta": "Só o símbolo · ideal para marca pequena"
+    },
+    {
+      "id": "guebly-games",
+      "name": "Guebly Games",
+      "logo_url": "https://www.guebly.com.br/gueblygames.png",
+      "color": "#0ea5e9",
+      "group": "Guebly",
+      "meta": "Grupo Guebly"
+    },
+    {
+      "id": "guebly-pay",
+      "name": "Guebly Pay",
+      "logo_url": "https://www.guebly.com.br/gueblypay.png",
+      "color": "#f59e0b",
+      "group": "Guebly",
+      "meta": "Grupo Guebly"
+    },
+    {
+      "id": "lirya-ltda",
+      "name": "Lirya LTDA",
+      "logo_url": "",
+      "color": "#ec4899",
+      "group": "Lirya",
+      "meta": "Marca principal"
+    },
+    {
+      "id": "lirya-plus",
+      "name": "Lirya+",
+      "logo_url": "",
+      "color": "#be185d",
+      "group": "Lirya",
+      "meta": "Grupo Lirya"
+    },
+    {
+      "id": "lirya-academy",
+      "name": "Lirya Academy",
+      "logo_url": "",
+      "color": "#9d174d",
+      "group": "Lirya",
+      "meta": "Grupo Lirya"
+    },
+    {
+      "id": "guebly-contabil",
+      "name": "Guebly Contábil",
+      "logo_url": "https://www.guebly.com.br/contabil.png",
+      "color": "#0891b2",
+      "group": "Outros",
+      "meta": "Grupo Guebly"
+    },
+    {
+      "id": "sentrion",
+      "name": "Sentrion",
+      "logo_url": "https://www.guebly.com.br/sentrion.png",
+      "color": "#374151",
+      "group": "Outros",
+      "meta": "Grupo Guebly"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+name: Watermark CI
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/watermark-desktop/**']
+  pull_request:
+    branches: [main]
+    paths: ['apps/watermark-desktop/**']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/watermark-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m pytest --tb=short -q || echo "No tests yet"

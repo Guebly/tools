@@ -146,6 +146,14 @@ const tools: Tool[] = [
     accent: '#6366f1', accentSoft: 'rgba(99,102,241,0.10)', accentGlow: '0 16px 48px rgba(99,102,241,0.18)',
     icon: <QrCode size={20} color="#6366f1" />,
   },
+  {
+    path: '/watermark', kbd: '',
+    title: 'Guebly Watermark', subtitle: 'Marca d\'água em Imagens e Vídeos',
+    description: 'Aplicativo de desktop pra Windows — 100% local, sem nuvem. Baixe o instalador.',
+    tags: ['Desktop', 'Windows', '.exe'],
+    accent: '#7c3aed', accentSoft: 'rgba(124,58,237,0.10)', accentGlow: '0 16px 48px rgba(124,58,237,0.18)',
+    icon: <PenTool size={20} color="#7c3aed" />,
+  },
 ]
 
 const stats = [

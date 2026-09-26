@@ -14,6 +14,7 @@ const ColorStudio = lazy(() => import('./pages/ColorStudio'))
 const Encoders = lazy(() => import('./pages/Encoders'))
 const WordCounter = lazy(() => import('./pages/WordCounter'))
 const QrCode = lazy(() => import('./pages/QrCode'))
+const Watermark = lazy(() => import('./pages/Watermark'))
 
 function Loading() {
   return (
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/encoders" element={<Encoders />} />
           <Route path="/word-counter" element={<WordCounter />} />
           <Route path="/qr-code" element={<QrCode />} />
+          <Route path="/watermark" element={<Watermark />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

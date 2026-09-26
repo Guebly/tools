@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Guebly — Painel Interno de Marca d'Água</title>
+  <link rel="icon" href="/static/img/guebly-ltda-simbolo-roxo.png" type="image/png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="/static/css/app.css"/>
+
+<script>
+// Tema. O padrao agora e o CLARO: ele vale no :root do CSS, e o escuro entra
+// com data-theme="dark". Assim a pagina ja nasce clara, sem piscar antes do JS.
+// Ordem: escolha salva > preferencia do sistema > claro.
+(function(){
+  var salvo = localStorage.getItem('gw_tema');
+  var escuro = salvo ? salvo === 'dark'
+             : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var raiz = document.documentElement;
+  function aplicar(e){
+    raiz.setAttribute('data-theme', e ? 'dark' : 'light');
+    var b = document.getElementById('temaBtn');
+    if(b){ b.textContent = e ? '☀' : '☾';
+           b.title = e ? 'Mudar para o tema claro' : 'Mudar para o tema escuro';
+           b.setAttribute('aria-label', b.title); }
+  }
+  aplicar(escuro);
+  window.alternarTema = function(){
+    var e = raiz.getAttribute('data-theme') !== 'dark';
+    localStorage.setItem('gw_tema', e ? 'dark' : 'light');
+    aplicar(e);
+  };
+  // se o usuario nunca escolheu, acompanha a troca no Windows
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(ev){
+    if(!localStorage.getItem('gw_tema')) aplicar(ev.matches);
+  });
+  document.addEventListener('DOMContentLoaded', function(){
+    aplicar(raiz.getAttribute('data-theme') === 'dark');
+  });
+})();
+</script>
+</head>
+<body>
+<div class="updbar" id="updateBar" style="display:none">
+  <span>🚀 Nova versão <b id="updVer"></b> disponível — a sua é a <span id="updCur"></span></span>
+  <a id="updLink" href="#" target="_blank" rel="noopener">Baixar atualização</a>
+  <button onclick="document.getElementById('updateBar').style.display='none'" title="Fechar">✕</button>
+</div>
+
+<div class="blob ba"></div>
+<div class="blob bb"></div>
+
+<header>
+  <div class="bar">
+    <div class="logo-w">
+      <img class="lg-escuro" src="/static/img/guebly-ltda-branca.png" alt="Guebly LTDA"/>
+      <img class="lg-claro" src="/static/img/guebly-ltda.png" alt="Guebly LTDA"/>
+      <span class="logo-n">Guebly LTDA</span>
+      <span class="logo-sep"></span>
+      <span class="logo-sub">Painel de Marca d'Água</span>
+    </div>
+    <nav class="modes">
+      <a href="/">🎨 Ferramenta livre</a>
+      <a href="/guebly" class="on">🏢 Marcas Guebly</a>
+    </nav>
+    <button class="tema-btn" id="temaBtn" onclick="alternarTema()" title="Alternar tema claro/escuro">☾</button>
+    <span class="pill warn">🔒 Acesso interno</span>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="eyebrow">Uso interno · Guebly LTDA</div>
+  <h1>Selecione a empresa e aplique<br/>a <em>marca d'água</em></h1>
+  <p>Escolha uma empresa do grupo, carregue as imagens e baixe com a logo configurada.</p>
+</div>
+
+<div class="shell">
+  <div class="grid">
+    <!-- PAINEL ESQUERDO -->
+    <div class="panel">
+      <div class="pt">Configuração</div>
+      <form id="mainForm" action="/guebly/process" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="company_id" id="companyId" value=""/>
+
+        <!-- Company picker -->
+        <div class="sl">Empresa</div>
+        <div class="picker" id="picker">
+
+          {# Um bloco so: os grupos e as descricoes vem do config.json.
+             Antes eram tres blocos com os ids fixos no HTML, entao empresa nova
+             no config não aparecia aqui. #}
+          {% for grupo, empresas in grupos.items() %}
+          <div class="group-label">{{ grupo }}</div>
+            {% for c in empresas %}
+            <div class="comp-row" data-id="{{ c.id }}" data-logo="{{ c.logo_src }}" data-color="{{ c.color }}" style="--cc:{{ c.color }}">
+              <div class="comp-avatar" style="background:linear-gradient(135deg,{{ c.color }},color-mix(in srgb,{{ c.color }} 55%,#000 45%))">
+                {% if c.logo_src %}<img src="{{ c.logo_src }}" alt="{{ c.name }}" class="av-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/><span class="av-ini" style="display:none">{{ c.name[:2].upper() }}</span>{% else %}<span class="av-ini">{{ c.name[:2].upper() }}</span>{% endif %}
+              </div>
+              <div class="comp-info">
+                <div class="comp-name">{{ c.name }}</div>
+                <div class="comp-meta">{{ c.meta }}</div>
+              </div>
+              <div class="comp-right">
+                <div class="logo-dot {% if c.logo_src %}vis{% endif %}" title="{% if c.logo_local %}Logo empacotada no app{% elif c.logo_src %}Logo carregada do site (precisa de internet){% else %}Sem logo cadastrada{% endif %}"></div>
+                <div class="comp-check">✓</div>
+              </div>
+            </div>
+            {% endfor %}
+          {% endfor %}
+        </div><!-- /.picker -->
+
+        <!-- Selected banner -->
+        <div class="sel-banner" id="selBanner">
+          <div class="sel-banner-avatar" id="selAvatar">
+            <img id="selAvatarImg" src="" alt="" style="display:none" onerror="this.style.display='none';document.getElementById('selAvatarText').style.display='flex'"/>
+            <span id="selAvatarText"></span>
+          </div>
+          <div class="sel-banner-info">
+            <div class="sel-banner-name" id="selName"></div>
+            <div class="sel-banner-status" id="selStatus"></div>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <!-- Override logo -->
+        <div class="override-box">
+          <div class="override-title">⚙ Sobrescrever logo <span style="font-weight:400;text-transform:none;letter-spacing:0;opacity:.6">(opcional — deixe em branco para usar a logo da empresa)</span></div>
+          <div class="tabs">
+            <div class="tab active" data-tab="upload">📁 Upload</div>
+            <div class="tab" data-tab="url">🔗 URL</div>
+          </div>
+          <div class="tp active" id="tp-upload">
+            <div class="dz" id="logoDrop">
+              <input type="file" id="logoFileIn" accept="image/png,image/jpeg,image/webp"/>
+              <div class="dz-i">🏷️</div>
+              <div class="dz-t">Arraste a logo ou clique</div>
+              <div class="dz-h">PNG com transparência recomendado</div>
+            </div>
+            <div class="lthumb" id="uploadThumb">
+              <img id="uploadThumbImg" src="" alt=""/>
+              <div class="lthumb-n" id="uploadThumbName"></div>
+            </div>
+            <input type="hidden" name="logo_token" id="logoToken"/>
+          </div>
+          <div class="tp" id="tp-url">
+            <div class="urow">
+              <input type="url" class="field" id="urlIn" placeholder="https://exemplo.com/logo.png"/>
+              <button type="button" class="bsm" id="loadUrlBtn">Carregar</button>
+            </div>
+            <div class="lthumb" id="urlThumb">
+              <img id="urlThumbImg" src="" alt="" crossorigin="anonymous"/>
+              <div class="lthumb-n" id="urlThumbName"></div>
+            </div>
+            <input type="hidden" name="logo_url" id="logoUrlHidden"/>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <!-- Imagens -->
+        <div class="sl" style="margin-top:0">Imagens de entrada</div>
+        <div class="dz" id="imgDrop">
+          <input type="file" name="images" id="imgInput" accept="image/*" multiple required/>
+          <div class="dz-i">🖼️</div>
+          <div class="dz-t">Arraste ou clique para selecionar</div>
+          <div class="dz-h">Múltiplas imagens → ZIP automático</div>
+        </div>
+        <div class="flist" id="flist"></div>
+
+        <div class="div"></div>
+
+        <!-- Posição -->
+        <div class="sl" style="margin-top:0;display:flex;justify-content:space-between;align-items:center">
+          <span>Posição da logo</span>
+          <label class="tilechk"><input type="checkbox" id="tileChk"/> Ladrilho (proteção)</label>
+        </div>
+        <div class="pgrid" id="posGrid">
+          <div class="chip" data-pos="top-left"      title="Superior esquerdo">↖</div>
+          <div class="chip" data-pos="top-center"    title="Superior centro">↑</div>
+          <div class="chip" data-pos="top-right"     title="Superior direito">↗</div>
+          <div class="chip" data-pos="middle-left"   title="Meio esquerdo">←</div>
+          <div class="chip" data-pos="center"        title="Centro">✦</div>
+          <div class="chip" data-pos="middle-right"  title="Meio direito">→</div>
+          <div class="chip" data-pos="bottom-left"   title="Inferior esquerdo">↙</div>
+          <div class="chip" data-pos="bottom-center" title="Inferior centro">↓</div>
+          <div class="chip" data-pos="bottom-right"  title="Inferior direito">↘</div>
+        </div>
+        <input type="hidden" name="position" id="posHidden" value="{{ cfg.default_position }}"/>
+        <input type="hidden" name="tile" id="tileH" value="0"/>
+        <div id="tileOpts" style="display:none;margin-top:10px">
+          <div class="slrow">
+            <div class="slb">
+              <div class="slh"><span class="sl-label">Espaçamento</span><span class="sl-val" id="tileGapV">60%</span></div>
+              <input type="range" class="field" name="tile_gap_pct" id="tileGapIn" min="0" max="200" step="5" value="60"/>
+            </div>
+            <div class="slb">
+              <div class="slh"><span class="sl-label">Ângulo</span><span class="sl-val" id="tileAngV">30°</span></div>
+              <input type="range" class="field" name="tile_angle" id="tileAngIn" min="-90" max="90" step="5" value="30"/>
+            </div>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <!-- Sliders -->
+        <div class="slrow">
+          <div class="slb">
+            <div class="slh"><span class="sl-label">Escala</span><span class="sl-val" id="scaleV">{{ cfg.default_scale_pct }}%</span></div>
+            <input type="range" class="field" name="scale_pct" id="scaleIn" min="1" max="100" step="1" value="{{ cfg.default_scale_pct }}"/>
+          </div>
+          <div class="slb">
+            <div class="slh"><span class="sl-label">Opacidade</span><span class="sl-val" id="opacityV">{{ cfg.default_opacity_pct }}%</span></div>
+            <input type="range" class="field" name="opacity_pct" id="opacityIn" min="20" max="100" step="1" value="{{ cfg.default_opacity_pct }}"/>
+          </div>
+        </div>
+        <div class="slb" style="margin-top:14px">
+          <div class="slh"><span class="sl-label">Margem</span><span class="sl-val" id="marginV">{{ cfg.default_margin_pct }}%</span></div>
+          <input type="range" class="field" name="margin_pct" id="marginIn" min="0" max="12" step="0.5" value="{{ cfg.default_margin_pct }}"/>
+        </div>
+
+        <div class="div"></div>
+
+        <!-- Saída -->
+        <div class="sl" style="margin-top:0">Saída (imagens)</div>
+        <div class="slrow">
+          <div class="ccol">
+            <span class="sl-label">Formato</span>
+            <select class="field" name="out_format" id="outFmt">
+              <option value="png">PNG (sem perdas)</option>
+              <option value="jpg">JPG (menor)</option>
+              <option value="keep">Manter original</option>
+            </select>
+          </div>
+          <div class="ccol">
+            <span class="sl-label">Largura máx. (px)</span>
+            <input type="number" class="field" name="max_dim" id="maxDim" min="0" max="12000" step="100" value="0" placeholder="0 = original"/>
+          </div>
+        </div>
+        <div class="slb" id="qualityWrap" style="margin-top:12px;display:none">
+          <div class="slh"><span class="sl-label">Qualidade JPG</span><span class="sl-val" id="qualV">90</span></div>
+          <input type="range" class="field" name="jpg_quality" id="qualIn" min="40" max="100" step="1" value="90"/>
+        </div>
+
+        <button class="cta" type="submit" id="submitBtn" disabled>← Selecione uma empresa</button>
+        <div class="cta-m">1 imagem → PNG &nbsp;·&nbsp; Múltiplas → ZIP</div>
+      </form>
+    </div>
+
+    <!-- PAINEL PREVIEW -->
+    <div class="panel" style="position:sticky;top:80px">
+      <div class="pt">Pré-visualização ao vivo</div>
+      <div class="prev-wrap">
+        <div class="prev-empty" id="prevEmpty">
+          <div class="pe-i">🏢</div>
+          <div class="pe-t">Selecione uma empresa e uma imagem</div>
+        </div>
+        <canvas id="canvas" style="display:none"></canvas>
+      </div>
+      <div class="prev-meta">✓ Prévia local — nada é enviado antes de clicar em "Aplicar"</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const companies = {{ companies | tojson }};
+
+// Refs
+const picker     = document.getElementById('picker');
+const companyId  = document.getElementById('companyId');
+const selBanner  = document.getElementById('selBanner');
+const selAvatar  = document.getElementById('selAvatar');
+const selName    = document.getElementById('selName');
+const selStatus  = document.getElementById('selStatus');
+const imgInput   = document.getElementById('imgInput');
+const imgDrop    = document.getElementById('imgDrop');
+const flist      = document.getElementById('flist');
+const logoFileIn = document.getElementById('logoFileIn');
+const logoDrop   = document.getElementById('logoDrop');
+const logoToken  = document.getElementById('logoToken');
+const urlIn      = document.getElementById('urlIn');
+const loadUrlBtn = document.getElementById('loadUrlBtn');
+const logoUrlH   = document.getElementById('logoUrlHidden');
+const uploadThumb    = document.getElementById('uploadThumb');
+const uploadThumbImg = document.getElementById('uploadThumbImg');
+const uploadThumbName= document.getElementById('uploadThumbName');
+const urlThumb    = document.getElementById('urlThumb');
+const urlThumbImg = document.getElementById('urlThumbImg');
+const urlThumbName= document.getElementById('urlThumbName');
+const posGrid    = document.getElementById('posGrid');
+const posHidden  = document.getElementById('posHidden');
+const scaleIn    = document.getElementById('scaleIn');
+const opacityIn  = document.getElementById('opacityIn');
+const marginIn   = document.getElementById('marginIn');
+const scaleV     = document.getElementById('scaleV');
+const opacityV   = document.getElementById('opacityV');
+const marginV    = document.getElementById('marginV');
+const tileChk    = document.getElementById('tileChk');
+const tileOpts   = document.getElementById('tileOpts');
+const tileGapIn  = document.getElementById('tileGapIn');
+const tileAngIn  = document.getElementById('tileAngIn');
+const tileGapV   = document.getElementById('tileGapV');
+const tileAngV   = document.getElementById('tileAngV');
+const tileH      = document.getElementById('tileH');
+const outFmt     = document.getElementById('outFmt');
+const qualIn     = document.getElementById('qualIn');
+const qualV      = document.getElementById('qualV');
+const qualityWrap= document.getElementById('qualityWrap');
+const canvas     = document.getElementById('canvas');
+const ctx        = canvas.getContext('2d');
+const prevEmpty  = document.getElementById('prevEmpty');
+const submitBtn  = document.getElementById('submitBtn');
+const toastEl    = document.getElementById('toast');
+
+let baseImg=null, logoImg=null, companyLogoImg=null;
+let activeTab='upload', toastTmr=null, selectedCompany=null;
+
+function toast(msg,type='ok',ms=3500){
+  clearTimeout(toastTmr);
+  toastEl.onclick=null; toastEl.style.cursor='';
+  toastEl.textContent=msg;
+  toastEl.className='toast '+type+' show';
+  toastTmr=setTimeout(()=>toastEl.classList.remove('show'),ms);
+}
+function mostrarSalvo(nome, path){
+  toast('✓ Salvo em Downloads › Guebly Watermark:  '+nome+'   —   clique para abrir a pasta','ok',9000);
+  toastEl.style.cursor='pointer';
+  toastEl.onclick=()=>{ fetch('/api/reveal',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({path:path})}).catch(()=>{}); };
+}
+
+function initials(name){ return name.replace(/[^a-zA-ZÀ-ú0-9+]/g,' ').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+
+// ── Company selection
+picker.querySelectorAll('.comp-row').forEach(row=>{
+  row.addEventListener('click',()=>{
+    picker.querySelectorAll('.comp-row').forEach(r=>r.classList.remove('active'));
+    row.classList.add('active');
+
+    const id    = row.dataset.id;
+    const color = row.dataset.color;
+    const logo  = row.dataset.logo;
+    selectedCompany = companies.find(c=>c.id===id);
+    companyId.value = id;
+
+    // Banner
+    selBanner.classList.add('vis');
+    const avatarImg = document.getElementById('selAvatarImg');
+    const avatarTxt = document.getElementById('selAvatarText');
+    selAvatar.style.background = `linear-gradient(135deg,${color},color-mix(in srgb,${color} 55%,#000 45%))`;
+    if(selectedCompany.logo_src){
+      avatarImg.src = selectedCompany.logo_src;
+      avatarImg.style.display = 'block';
+      avatarTxt.style.display = 'none';
+      avatarTxt.textContent = initials(selectedCompany.name);
+    } else {
+      avatarImg.style.display = 'none';
+      avatarTxt.style.display = 'flex';
+      avatarTxt.textContent = initials(selectedCompany.name);
+    }
+    selName.textContent = selectedCompany.name;
+
+    if(logo){
+      selStatus.textContent='✓ Logo configurada — pronta para uso';
+      selStatus.className='sel-banner-status ok';
+      loadCompanyLogo(logo);
+    } else {
+      selStatus.textContent='⚠ Sem logo ainda — envie uma no override abaixo, ou cadastre em config.json (logo_file para uma imagem em static/img, ou logo_url)';
+      selStatus.className='sel-banner-status miss';
+      companyLogoImg=null;
+      if(!logoToken.value&&!logoUrlH.value){ logoImg=null; draw(); }
+    }
+
+    // CTA
+    submitBtn.disabled=false;
+    submitBtn.textContent='⬇ Aplicar — '+selectedCompany.name;
+    submitBtn.style.background=`linear-gradient(135deg,${color},color-mix(in srgb,${color} 60%,#000 40%))`;
+
+    draw();
+  });
+});
+
+function loadCompanyLogo(url){
+  const img=new Image();
+  img.crossOrigin='anonymous';
+  img.onload=()=>{
+    companyLogoImg=img;
+    if(!logoToken.value&&!logoUrlH.value){ logoImg=img; draw(); }
+  };
+  img.onerror=()=>{ companyLogoImg=null; };
+  img.src=url;
+}
+
+// ── Tabs override
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    activeTab=t.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tp').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('tp-'+activeTab).classList.add('active');
+    if(activeTab==='upload'){ logoUrlH.value=''; }
+    else { logoToken.value=''; }
+    // Se limpar override, volta pra logo da empresa
+    logoImg=companyLogoImg||null;
+    draw();
+  });
+});
+
+// ── Position
+function setPos(pos){
+  posGrid.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  const el=posGrid.querySelector('[data-pos="'+pos+'"]');
+  if(el) el.classList.add('active');
+  posHidden.value=pos;
+}
+setPos(posHidden.value||'bottom-right');
+posGrid.querySelectorAll('.chip').forEach(c=>{ c.addEventListener('click',()=>{ setPos(c.dataset.pos); draw(); }); });
+
+// ── Sliders
+function upLabels(){
+  scaleV.textContent=scaleIn.value+'%';
+  opacityV.textContent=opacityIn.value+'%';
+  marginV.textContent=marginIn.value+'%';
+}
+upLabels();
+[scaleIn,opacityIn,marginIn].forEach(r=>r.addEventListener('input',()=>{ upLabels(); draw(); }));
+
+// Ladrilho + saída
+function syncTile(){
+  const on=tileChk.checked;
+  tileH.value=on?'1':'0';
+  tileOpts.style.display=on?'block':'none';
+  posGrid.classList.toggle('disabled',on);
+}
+tileChk.addEventListener('change',()=>{ syncTile(); draw(); });
+tileGapIn.addEventListener('input',()=>{ tileGapV.textContent=tileGapIn.value+'%'; draw(); });
+tileAngIn.addEventListener('input',()=>{ tileAngV.textContent=tileAngIn.value+'°'; draw(); });
+outFmt.addEventListener('change',()=>{ qualityWrap.style.display=(outFmt.value==='jpg')?'block':'none'; });
+qualIn.addEventListener('input',()=>{ qualV.textContent=qualIn.value; });
+
+// ── Drag
+[imgDrop,logoDrop].forEach(dz=>{
+  dz.addEventListener('dragover',e=>{ e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+  dz.addEventListener('drop',()=>dz.classList.remove('over'));
+});
+
+// ── Base images
+imgInput.addEventListener('change',e=>{
+  const files=Array.from(e.target.files);
+  flist.innerHTML='';
+  files.forEach(f=>{
+    const d=document.createElement('div');
+    d.className='fi';
+    d.innerHTML='<span>📄</span><span class="fi-n">'+f.name+'</span><span>'+(f.size/1024).toFixed(0)+' KB</span>';
+    flist.appendChild(d);
+  });
+  if(files[0]) readBase(files[0]);
+});
+function readBase(file){
+  const r=new FileReader();
+  r.onload=ev=>{ const img=new Image(); img.onload=()=>{ baseImg=img; draw(); }; img.src=ev.target.result; };
+  r.readAsDataURL(file);
+}
+
+// ── Logo override: upload
+logoFileIn.addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{ logoImg=img; draw(); };
+    img.src=ev.target.result;
+    uploadThumbImg.src=ev.target.result;
+    uploadThumbName.textContent=f.name;
+    uploadThumb.classList.add('vis');
+  };
+  r.readAsDataURL(f);
+  const fd=new FormData(); fd.append('logo_file',f);
+  fetch('/upload-logo',{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
+    if(d.error){ toast('Erro: '+d.error,'err'); return; }
+    logoToken.value=d.token; logoUrlH.value='';
+    toast('Logo de override carregada ✓');
+  }).catch(()=>toast('Falha no upload','err'));
+});
+
+// ── Logo override: URL
+loadUrlBtn.addEventListener('click',loadFromUrl);
+urlIn.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); loadFromUrl(); } });
+function loadFromUrl(){
+  const url=urlIn.value.trim(); if(!url){ toast('URL inválida','err'); return; }
+  loadUrlBtn.textContent='…'; loadUrlBtn.disabled=true;
+  const img=new Image(); img.crossOrigin='anonymous';
+  img.onload=()=>{
+    logoImg=img; logoUrlH.value=url; logoToken.value='';
+    urlThumbImg.src=url; urlThumbName.textContent=url.split('/').pop().split('?')[0]||'logo';
+    urlThumb.classList.add('vis'); draw(); toast('Logo de override carregada ✓');
+    loadUrlBtn.textContent='Carregar'; loadUrlBtn.disabled=false;
+  };
+  img.onerror=()=>{
+    logoUrlH.value=url; logoToken.value=''; logoImg=null;
+    urlThumbName.textContent='Preview CORS bloqueado — processamento funcionará ✓';
+    urlThumb.classList.add('vis');
+    toast('CORS bloqueou o preview, mas o download vai funcionar.','warn',5000);
+    loadUrlBtn.textContent='Carregar'; loadUrlBtn.disabled=false;
+  };
+  img.src=url;
+}
+
+// ── Canvas
+function draw(){
+  if(!baseImg) return;
+  prevEmpty.style.display='none';
+  canvas.style.display='block';
+  const maxW=1080,maxH=720;
+  const ratio=Math.min(1,maxW/baseImg.width,maxH/baseImg.height);
+  canvas.width=Math.round(baseImg.width*ratio);
+  canvas.height=Math.round(baseImg.height*ratio);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(baseImg,0,0,canvas.width,canvas.height);
+  if(!logoImg||!logoImg.naturalWidth) return;
+  const ref=Math.min(canvas.width,canvas.height);
+  const lw=Math.max(1,Math.round(ref*parseFloat(scaleIn.value)/100));
+  const lh=Math.max(1,Math.round(lw/(logoImg.naturalWidth/logoImg.naturalHeight)));
+  const mp=Math.round(ref*parseFloat(marginIn.value)/100);
+  const op=parseFloat(opacityIn.value)/100;
+  const cw=canvas.width,ch=canvas.height;
+  // Ladrilho: cobre tudo, ignora posição/margem.
+  if(tileChk && tileChk.checked){
+    const gap=Math.max(0,lw*parseFloat(tileGapIn.value)/100),cellW=lw+gap,cellH=lh+gap;
+    const diag=Math.ceil(Math.hypot(cw,ch))+Math.max(cellW,cellH);
+    ctx.save();ctx.globalAlpha=op;
+    ctx.translate(cw/2,ch/2);ctx.rotate(-parseFloat(tileAngIn.value)*Math.PI/180);
+    for(let ty=-diag/2;ty<diag/2;ty+=cellH)
+      for(let tx=-diag/2;tx<diag/2;tx+=cellW)
+        ctx.drawImage(logoImg,tx,ty,lw,lh);
+    ctx.restore();return;
+  }
+  const pos=posHidden.value;
+  const cx=Math.round((cw-lw)/2),cy=Math.round((ch-lh)/2);
+  const map={'top-left':[mp,mp],'top-center':[cx,mp],'top-right':[cw-lw-mp,mp],
+             'middle-left':[mp,cy],'center':[cx,cy],'middle-right':[cw-lw-mp,cy],
+             'bottom-left':[mp,ch-lh-mp],'bottom-center':[cx,ch-lh-mp],'bottom-right':[cw-lw-mp,ch-lh-mp]};
+  const [x,y]=map[pos]||[cw-lw-mp,ch-lh-mp];
+  ctx.save(); ctx.globalAlpha=op;
+  ctx.drawImage(logoImg,x,y,lw,lh);
+  ctx.restore();
+}
+
+// ── Submit
+document.getElementById('mainForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!companyId.value){ toast('Selecione uma empresa primeiro','err'); return; }
+  if(activeTab==='upload') logoUrlH.value='';
+  else logoToken.value='';
+  submitBtn.disabled=true;
+  submitBtn.innerHTML='<span class="spin"></span>Processando…';
+  try{
+    const res=await fetch('/guebly/process',{method:'POST',body:new FormData(e.target)});
+    if(!res.ok){ toast('Erro ao processar','err'); return; }
+    const j=await res.json();
+    // Salvo no PC pelo servidor local (o download do WebView2 nao funciona).
+    if(j.ok){ mostrarSalvo(j.nome, j.path); }
+    else { toast('Erro: '+(j.error||'falha'),'err'); }
+  }catch(err){
+    toast('Falha: '+err.message,'err');
+  }finally{
+    submitBtn.disabled=false;
+    const n=selectedCompany?selectedCompany.name:'empresa';
+    submitBtn.textContent='⬇ Aplicar — '+n;
+  }
+});
+</script>
+
+<script>
+// Avisa quando sai versao nova no GitHub. Falha calada: sem internet nao atrapalha.
+fetch('/api/update-check').then(r=>r.json()).then(d=>{
+  if(!d || !d.tem_update) return;
+  document.getElementById('updVer').textContent = d.latest;
+  document.getElementById('updCur').textContent = d.version;
+  const link = document.getElementById('updLink');
+  if(d.can_selfupdate){
+    link.textContent = '⚡ Atualizar agora'; link.href = '#';
+    link.addEventListener('click', async e=>{
+      e.preventDefault(); link.textContent='Baixando e instalando…'; link.style.pointerEvents='none';
+      try{
+        const r = await fetch('/api/self-update',{method:'POST'}); const j = await r.json();
+        if(j.ok){ link.textContent='Reiniciando o app…'; }
+        else { link.textContent='Falhou — baixar manual'; link.href=d.download||'#'; link.style.pointerEvents=''; }
+      }catch(err){ link.textContent='Baixar manual'; link.href=d.download||'#'; link.style.pointerEvents=''; }
+    });
+  } else { link.href = d.download || '#'; }
+  document.getElementById('updateBar').style.display = 'flex';
+}).catch(()=>{});
+</script>
+</body>
+</html>
