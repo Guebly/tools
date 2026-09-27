@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-09-27 - Correção de 28 das 30 vulnerabilidades de dependência (Dependabot)
+
+Após o merge do `guebly-watermark` para dentro do monorepo, o GitHub reportou 30 alertas
+de dependência (1 crítica: `tar`). Todas as 30 eram do lado npm (hub React/Vite) — nenhuma
+no `apps/watermark-desktop/requirements.txt` (Python).
+
+- `npm audit fix` (sem `--force`) resolveu 7 pacotes sem risco: `baseline-browser-mapping`,
+  `browserslist`, `nanoid`, `postcss`, `postcss-selector-parser`, `protobufjs`, e a crítica
+  `tar` (todos dentro do range semver já aceito pelo `package.json`).
+- `react-router-dom` `^6.28.0` → `^7.18.4`: uso no repo é 100% declarativo (`BrowserRouter`,
+  `Routes`, `Route`, `Link`, `Outlet`, `useNavigate`), sem data routers/loaders — upgrade
+  compila e builda sem nenhuma mudança de código.
+- `jspdf` `^2.5.1` → `^4.2.1` (via `^3.0.4` intermediário para confirmar): changelog oficial
+  do jsPDF confirma "no other breaking changes" tanto no v3.0.0 quanto no v4.0.0; resolve o
+  `dompurify` desatualizado (dependência opcional do jsPDF) e uma leva de CVEs próprias do
+  jsPDF (path traversal, PDF/AcroForm injection) que só apareceram no `npm audit` local após
+  o bump — não estavam nos 30 alertas originais do Dependabot.
+- `vite` `^5.4.11` → `^6.4.3` + `@vitejs/plugin-react` `^4.3.0` → `^5.2.0`: bump mínimo
+  necessário (a própria advisory do esbuild é corrigida já na última 6.x); pular direto pro
+  vite 8 via `npm audit fix --force` exigiria também Rolldown/oxc no plugin-react e um salto
+  de 3 majors sem necessidade.
+- Build (`tsc && vite build`) e todos os chunks/rotas gerados sem erro após as mudanças.
+
+**Pendência deliberada (não corrigida):** `sharp` (via dependência opcional do
+`@huggingface/transformers`, usado no `whisper.worker.js` do ZapTranscriber). A correção
+exige `@huggingface/transformers` `^3.4.1` → `4.3.0`, um rewrite maior (novo backend WebGPU
+nativo, reexport de modelos ONNX) que pode mudar o comportamento de carregamento/quantização
+(`dtype: "q8"`) do pipeline de transcrição — feature que já teve um bug de produção corrigido
+recentemente (worker 503/trava, ver entrada de 2026-08-24). `sharp` é dependência opcional
+Node-only da lib e não roda no bundle de navegador (app é 100% client-side, sem backend), então
+o risco real de exploração em produção é baixo. Fica registrado como pendência para avaliação
+separada, sem forçar upgrade cego numa feature frágil.
+
 ## 2026-09-07 - Documentação atualizada
 
 Documentação atualizada: README com stack real, URL de acesso e instruções de setup.
