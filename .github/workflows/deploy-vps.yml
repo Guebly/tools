@@ -14,7 +14,7 @@ env:
   APP: tools
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v4
@@ -32,11 +32,11 @@ jobs:
           tags: |
             ghcr.io/guebly/tools:${{ github.sha }}
             ghcr.io/guebly/tools:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=local,src=/tmp/buildx-cache-tools
+          cache-to: type=local,dest=/tmp/buildx-cache-tools,mode=max
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux]
     permissions: { contents: read, packages: read }
     steps:
       - name: Configura chave SSH
